@@ -29,6 +29,9 @@ namespace Silver {
     private:
         explicit AudioManager();
 
+        void                          create_stream(std::optional<Silver::AudioDevice> const &device);
+        void                          close_stream();
+
         std::shared_ptr<Silver::Core> core;
         void                         *audio_dev;
     };

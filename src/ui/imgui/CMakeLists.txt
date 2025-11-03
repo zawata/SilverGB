@@ -24,8 +24,6 @@ find_path(LIBNOP_INCLUDE_DIRS "nop/base/array.h")
 
 target_include_directories(gb_main_imgui
         PRIVATE ${LIBNOP_INCLUDE_DIRS})
-target_link_libraries(gb_main_imgui PRIVATE
-        portaudio_static)
 
 if (APPLE)
     target_compile_definitions(gb_main_imgui PRIVATE
@@ -41,7 +39,7 @@ if (APPLE)
             "imgui/backends/imgui_impl_metal.mm"
             "imgui/backends/imgui_impl_osx.mm")
 
-    find_package(SDL2 CONFIG REQUIRED)
+    find_package(SDL3 CONFIG REQUIRED)
 
     find_library(METAL Metal)
     find_library(FOUNDATION Foundation)
@@ -53,7 +51,7 @@ if (APPLE)
             # "-framework GameController"
             "-framework AppKit"
             objc
-            SDL2::SDL2)
+            SDL3::SDL3)
 elseif (UNIX)
     target_compile_definitions(gb_main_imgui PRIVATE
             "-DUSE_SDLINPUT"
@@ -72,12 +70,12 @@ elseif (UNIX)
     pkg_check_modules(GTKMM_VARS REQUIRED IMPORTED_TARGET gtkmm-4.0)
     pkg_check_modules(EPOXY_VARS REQUIRED IMPORTED_TARGET epoxy)
 
-    find_package(SDL2 CONFIG REQUIRED)
+    find_package(SDL3 CONFIG REQUIRED)
 
     target_link_libraries(gb_main_imgui PRIVATE
             PkgConfig::GTKMM_VARS
             PkgConfig::EPOXY_VARS
-            SDL2::SDL2
+            SDL3::SDL3
     )
 elseif (WIN32)
     target_sources(gb_main_imgui
