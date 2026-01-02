@@ -2,9 +2,9 @@
 
 #include "util/bit.hpp"
 #include "util/flags.hpp"
+#include "util/log.hpp"
 
 #include "defs.hpp"
-#include "log.hpp"
 #include "mem.hpp"
 
 // TODO: these are good enough but to be completely accurate it can be made into

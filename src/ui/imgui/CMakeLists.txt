@@ -20,10 +20,6 @@ target_include_directories(gb_main_imgui PRIVATE
 
 # TODO: I don't know if this will work on windows
 find_package(PkgConfig)
-find_path(LIBNOP_INCLUDE_DIRS "nop/base/array.h")
-
-target_include_directories(gb_main_imgui
-        PRIVATE ${LIBNOP_INCLUDE_DIRS})
 
 if (APPLE)
     target_compile_definitions(gb_main_imgui PRIVATE
@@ -84,8 +80,12 @@ endif ()
 
 find_package(argparse CONFIG REQUIRED)
 find_path(DIRENT_INCLUDE_DIRS "dirent.h")
+
+find_package(nlohmann_json CONFIG REQUIRED)
+
 target_link_libraries(gb_main_imgui
         PRIVATE
         gb_core
         util
-        argparse::argparse)
+        argparse::argparse
+        nlohmann_json::nlohmann_json)

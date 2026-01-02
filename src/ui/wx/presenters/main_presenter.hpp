@@ -1,0 +1,46 @@
+#pragma once
+
+#include <memory>
+#include <wx/event.h>
+
+#include "models/app_model.hpp"
+#include "views/main_view.hpp"
+
+namespace Silver::Presenters {
+
+    /// Main window presenter - mediates between Model and View
+    /// Contains all business logic and event handling
+    class MainPresenter: public wxEvtHandler {
+    public:
+        MainPresenter();
+        ~MainPresenter() = default;
+
+        void             show();
+        Views::MainView *getView() const { return view_; }
+
+    private:
+        void                              bindEvents();
+        void                              updateView();
+
+        // Event handlers
+        void                              onMenuOpen(wxCommandEvent &event);
+        void                              onMenuExit(wxCommandEvent &event);
+        void                              onMenuAbout(wxCommandEvent &event);
+        void                              onMenuSettings(wxCommandEvent &event);
+
+        void                              onEmulatorPlay(wxCommandEvent &event);
+        void                              onEmulatorPause(wxCommandEvent &event);
+        void                              onEmulatorReset(wxCommandEvent &event);
+
+        void                              onDebugMemory(wxCommandEvent &event);
+        void                              onDebugRegisters(wxCommandEvent &event);
+        void                              onDebugDisassembler(wxCommandEvent &event);
+
+        void                              onViewFullscreen(wxCommandEvent &event);
+        void                              onViewScale(wxCommandEvent &event);
+
+        std::unique_ptr<Models::AppModel> model_;
+        Views::MainView                  *view_; // Owned by wxWidgets
+    };
+
+} // namespace Silver::Presenters

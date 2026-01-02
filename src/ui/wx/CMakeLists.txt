@@ -1,0 +1,97 @@
+# Model sources
+set(MODEL_SOURCES
+	models/app_model.cpp
+	models/emulator_model.cpp
+	models/settings_model.cpp
+)
+
+# Presenter sources
+set(PRESENTER_SOURCES
+	presenters/main_presenter.cpp
+	presenters/settings_presenter.cpp
+)
+
+# View sources
+set(VIEW_SOURCES
+	views/main_view.cpp
+	views/emulator_view.cpp
+	views/settings_view.cpp
+)
+
+# Widget sources
+set(WIDGET_SOURCES
+	widgets/color_palette_widget.cpp
+	widgets/gameboy_input_widget.cpp
+)
+
+# Utility sources
+set(UTIL_SOURCES
+	utils/rom_loader.cpp
+)
+
+# Combine all sources
+set(WX_UI_SOURCES
+	${MODEL_SOURCES}
+	${PRESENTER_SOURCES}
+	${VIEW_SOURCES}
+	${WIDGET_SOURCES}
+	${UTIL_SOURCES}
+	main.cpp
+)
+
+add_executable(gb_main_wx ${WX_UI_SOURCES})
+
+set_target_properties(gb_main_wx
+		PROPERTIES WIN32_EXECUTABLE $<NOT:$<CONFIG:Debug>>)
+
+set(wxWidgets_EXCLUDE_COMMON_LIBRARIES TRUE)
+find_package(wxWidgets REQUIRED core base gl)
+
+target_include_directories(gb_main_wx
+        PRIVATE "."
+		PRIVATE ${wxWidgets_INCLUDE_DIRS}
+		PRIVATE "../common")
+target_compile_definitions(gb_main_wx
+		PRIVATE ${wxWidgets_DEFINITIONS})
+target_compile_options(gb_main_wx
+		PRIVATE ${wxWidgets_CXX_FLAGS})
+
+find_package(nlohmann_json CONFIG REQUIRED)
+
+target_link_libraries(gb_main_wx
+		gb_core
+		util
+        GL
+		${wxWidgets_LIBRARIES}
+        nlohmann_json::nlohmann_json)
+
+if(WIN32)
+
+	# Dpi Awareness
+	target_sources(gb_main_wx
+			PRIVATE "resource.rc")
+	target_compile_definitions(gb_main_wx
+			PRIVATE wxUSE_DPI_AWARE_MANIFEST=1)
+
+	#copy WX DLLs to build directory
+	# Cmake apparently doesn't like copying DLLs, only import libs
+	# it also refuses to link wxwidgets statically so we have to copy the DLLs manually
+	if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+		set(WXMSW_DLLS
+			"${wxWidgets_LIB_DIR}/wxbase314ud_vc14x_x64.dll"
+			"${wxWidgets_LIB_DIR}/wxmsw314ud_gl_vc14x_x64.dll"
+			"${wxWidgets_LIB_DIR}/wxmsw314ud_core_vc14x_x64.dll")
+	else()
+		set(WXMSW_DLLS
+			"${wxWidgets_LIB_DIR}/wxbase314u_vc14x_x64.dll"
+			"${wxWidgets_LIB_DIR}/wxmsw314u_gl_vc14x_x64.dll"
+			"${wxWidgets_LIB_DIR}/wxmsw314u_core_vc14x_x64.dll")
+	endif()
+
+	# Copy Command
+	add_custom_command(TARGET gb_main_wx POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			${WXMSW_DLLS}
+			$<TARGET_FILE_DIR:gb_main_wx>
+		COMMENT "Copying ${WXMSW_DLLS}")
+endif()

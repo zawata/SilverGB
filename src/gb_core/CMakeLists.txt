@@ -10,6 +10,9 @@ add_library(gb_core
         "mem.cpp"
         "ppu.cpp")
 
+# Enable Position Independent Code for linking into shared libraries
+set_target_properties(gb_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 target_include_directories(gb_core
         PRIVATE "."
         PUBLIC "../")
@@ -23,4 +26,4 @@ if (BUILD_WITH_ASAN)
 endif ()
 
 target_link_libraries(gb_core
-        PRIVATE nowide::nowide)
+        PUBLIC nowide::nowide)

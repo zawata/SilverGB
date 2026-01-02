@@ -1,0 +1,129 @@
+#include "main_view.hpp"
+
+#include <wx/app.h>
+#include <wx/menu.h>
+#include <wx/sizer.h>
+
+#include "emulator_view.hpp"
+
+namespace Silver::Views {
+
+    MainView::MainView() :
+        wxFrame(nullptr, wxID_ANY, "Silver Emulator", wxDefaultPosition, wxSize(800, 600)),
+        statusBar_(nullptr),
+        mainPanel_(nullptr),
+        emulatorView_(nullptr) {
+        createMenuBar();
+        createStatusBar();
+        createMainPanel();
+
+        // Bind close event to ensure proper shutdown
+        Bind(wxEVT_CLOSE_WINDOW, &MainView::onClose, this);
+
+        Center();
+    }
+
+    void MainView::createMenuBar() {
+        wxMenuBar *menuBar  = new wxMenuBar();
+
+        // File menu
+        wxMenu    *fileMenu = new wxMenu();
+        fileMenu->Append(ID_MENU_OPEN, "&Open ROM\tCtrl+O", "Open a ROM file");
+        fileMenu->AppendSeparator();
+        fileMenu->Append(ID_MENU_EXIT, "E&xit\tAlt+F4", "Exit the application");
+        menuBar->Append(fileMenu, "&File");
+
+        // Emulator menu
+        wxMenu *emuMenu = new wxMenu();
+        emuMenu->Append(ID_EMULATOR_PLAY, "&Play\tSpace", "Start emulation");
+        emuMenu->Append(ID_EMULATOR_PAUSE, "&Pause\tP", "Pause emulation");
+        emuMenu->Append(ID_EMULATOR_RESET, "&Reset\tCtrl+R", "Reset emulator");
+        emuMenu->AppendSeparator();
+        emuMenu->Append(ID_MENU_SETTINGS, "&Settings", "Open settings");
+        menuBar->Append(emuMenu, "&Emulator");
+
+        // Debug menu
+        wxMenu *debugMenu = new wxMenu();
+        debugMenu->Append(ID_DEBUG_MEMORY, "&Memory Viewer", "Show memory viewer");
+        debugMenu->Append(ID_DEBUG_REGISTERS, "&Registers", "Show register viewer");
+        debugMenu->Append(ID_DEBUG_DISASSEMBLER, "&Disassembler", "Show disassembler");
+        menuBar->Append(debugMenu, "&Debug");
+
+        // View menu
+        wxMenu *viewMenu = new wxMenu();
+        viewMenu->Append(ID_VIEW_FULLSCREEN, "&Fullscreen\tF11", "Toggle fullscreen");
+        wxMenu *scaleMenu = new wxMenu();
+        scaleMenu->AppendRadioItem(ID_VIEW_SCALE_1X, "1x", "1x scale");
+        scaleMenu->AppendRadioItem(ID_VIEW_SCALE_2X, "2x", "2x scale");
+        scaleMenu->AppendRadioItem(ID_VIEW_SCALE_3X, "3x", "3x scale");
+        scaleMenu->AppendRadioItem(ID_VIEW_SCALE_4X, "4x", "4x scale");
+        scaleMenu->Check(ID_VIEW_SCALE_2X, true);
+        viewMenu->AppendSubMenu(scaleMenu, "&Scale");
+        menuBar->Append(viewMenu, "&View");
+
+        // Help menu
+        wxMenu *helpMenu = new wxMenu();
+        helpMenu->Append(ID_MENU_ABOUT, "&About", "About Silver Emulator");
+        menuBar->Append(helpMenu, "&Help");
+
+        SetMenuBar(menuBar);
+    }
+
+    void MainView::createStatusBar() {
+        statusBar_   = CreateStatusBar(2);
+        int widths[] = {-1, 100};
+        statusBar_->SetStatusWidths(2, widths);
+        statusBar_->SetStatusText("Ready", 0);
+        statusBar_->SetStatusText("FPS: 0.0", 1);
+    }
+
+    void MainView::createMainPanel() {
+        mainPanel_        = new wxPanel(this, wxID_ANY);
+
+        // Create emulator view (160x144 for Game Boy resolution)
+        emulatorView_     = new EmulatorView(mainPanel_, 160, 144);
+
+        // Simple layout - emulator view fills the panel
+        wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
+        sizer->Add(emulatorView_, 1, wxEXPAND | wxALL, 0);
+        mainPanel_->SetSizer(sizer);
+    }
+
+    void MainView::setStatusState(const wxString &text) {
+        if(statusBar_) {
+            statusBar_->SetStatusText(text, 0);
+        }
+    }
+
+    void MainView::setStatusFps(float fps) {
+        if(statusBar_) {
+            statusBar_->SetStatusText(wxString::Format("FPS: %.1f", fps), 1);
+        }
+    }
+
+    void MainView::updateEmulatorDisplay(const uint8_t *pixels, size_t length) {
+        if(emulatorView_) {
+            emulatorView_->updateFrame(pixels, length);
+        }
+    }
+
+    void MainView::clearEmulatorDisplay() {
+        if(emulatorView_) {
+            emulatorView_->clear();
+        }
+    }
+
+    void MainView::onClose(wxCloseEvent &event) {
+        // Close the window and exit the app
+        if(event.CanVeto()) {
+            event.Skip();
+        }
+        Destroy();
+
+        // Force the app to exit
+        if(wxTheApp) {
+            wxTheApp->ExitMainLoop();
+        }
+    }
+
+} // namespace Silver::Views

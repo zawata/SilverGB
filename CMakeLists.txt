@@ -1,4 +1,4 @@
-cmake_minimum_required (VERSION 3.15)
+cmake_minimum_required(VERSION 3.15)
 
 # set(CMAKE_FIND_DEBUG_MODE TRUE)
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
@@ -16,11 +16,13 @@ if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
 endif()
 message("Using Toolchain file at: ${CMAKE_TOOLCHAIN_FILE}")
 
+option(BUILD_WX_UI "Build the wxWidgets UI" ON)
 option(BUILD_SDL_UI "Build the SDL UI" OFF)
-option(BUILD_IMGUI_UI "Build the ImGui UI" ON)
+option(BUILD_IMGUI_UI "Build the ImGui UI" OFF)
+option(BUILD_AVALONIA_UI "Build the Avalonia UI" OFF)
 option(BUILD_WITH_ASAN "Build with AddressSanitizer enabled" OFF)
 
-project ("SilverGB")
+project("SilverGB")
 
 #global packages
 find_package(nowide CONFIG REQUIRED)

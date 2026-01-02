@@ -1,0 +1,173 @@
+#include "main_presenter.hpp"
+
+#include <wx/filedlg.h>
+#include <wx/msgdlg.h>
+
+#include "settings_presenter.hpp"
+
+namespace Silver::Presenters {
+
+    MainPresenter::MainPresenter() :
+        model_(std::make_unique<Models::AppModel>()), view_(new Views::MainView()) {
+        model_->loadSettings();
+
+        bindEvents();
+        updateView();
+    }
+
+    void MainPresenter::bindEvents() {
+        // Connect view events to this presenter using Bind
+        view_->Bind(wxEVT_MENU, &MainPresenter::onMenuOpen, this, Views::MainView::ID_MENU_OPEN);
+        view_->Bind(wxEVT_MENU, &MainPresenter::onMenuExit, this, Views::MainView::ID_MENU_EXIT);
+        view_->Bind(wxEVT_MENU, &MainPresenter::onMenuAbout, this, Views::MainView::ID_MENU_ABOUT);
+        view_->Bind(wxEVT_MENU, &MainPresenter::onMenuSettings, this, Views::MainView::ID_MENU_SETTINGS);
+
+        view_->Bind(wxEVT_MENU, &MainPresenter::onEmulatorPlay, this, Views::MainView::ID_EMULATOR_PLAY);
+        view_->Bind(wxEVT_MENU, &MainPresenter::onEmulatorPause, this, Views::MainView::ID_EMULATOR_PAUSE);
+        view_->Bind(wxEVT_MENU, &MainPresenter::onEmulatorReset, this, Views::MainView::ID_EMULATOR_RESET);
+
+        view_->Bind(wxEVT_MENU, &MainPresenter::onDebugMemory, this, Views::MainView::ID_DEBUG_MEMORY);
+        view_->Bind(wxEVT_MENU, &MainPresenter::onDebugRegisters, this, Views::MainView::ID_DEBUG_REGISTERS);
+        view_->Bind(wxEVT_MENU, &MainPresenter::onDebugDisassembler, this, Views::MainView::ID_DEBUG_DISASSEMBLER);
+
+        view_->Bind(wxEVT_MENU, &MainPresenter::onViewFullscreen, this, Views::MainView::ID_VIEW_FULLSCREEN);
+        view_->Bind(
+                wxEVT_MENU,
+                &MainPresenter::onViewScale,
+                this,
+                Views::MainView::ID_VIEW_SCALE_1X,
+                Views::MainView::ID_VIEW_SCALE_4X);
+    }
+
+    void MainPresenter::updateView() {
+        // Update status bar
+        view_->setStatusState(model_->emulator.stateText());
+        view_->setStatusFps(model_->emulator.fps());
+
+        // Update emulator display if frame buffer has data
+        const auto &frameBuffer = model_->emulator.frameBuffer();
+        if(!frameBuffer.empty()) {
+            view_->updateEmulatorDisplay(frameBuffer.data(), frameBuffer.size());
+        }
+    }
+
+    void MainPresenter::show() { view_->Show(true); }
+
+    // ===== Event Handlers =====
+
+    void MainPresenter::onMenuOpen(wxCommandEvent &event) {
+        // Generate test pattern (160x144 for Game Boy)
+        model_->emulator.generateTestPattern(160, 144);
+
+        // Simulate ROM loading
+        model_->settings.addRecentFile("/test/example.gb");
+
+        updateView();
+
+        /* TODO: Uncomment for actual ROM loading
+        wxFileDialog dialog(view_, "Open ROM", "", "",
+                           "Game Boy ROMs (*.gb;*.gbc;*.gba)|*.gb;*.gbc;*.gba|All files (*.*)|*.*",
+                           wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+
+        if (dialog.ShowModal() == wxID_OK) {
+            std::string path = dialog.GetPath().ToStdString();
+            std::string error;
+            auto romData = utils::RomLoader::loadRomFile(path, &error);
+
+            if (romData.empty()) {
+                wxMessageBox("Failed to load ROM: " + error, "Error",
+                            wxOK | wxICON_ERROR, view_);
+                return;
+            }
+
+            if (!model_->emulator.loadRom(path, std::move(romData))) {
+                wxMessageBox("Failed to initialize emulator with ROM", "Error",
+                            wxOK | wxICON_ERROR, view_);
+                return;
+            }
+
+            model_->settings.addRecentFile(path);
+            updateView();
+        }
+        */
+    }
+
+    void MainPresenter::onMenuExit(wxCommandEvent &event) {
+        model_->saveSettings();
+
+        view_->Close(true);
+    }
+
+    void MainPresenter::onMenuAbout(wxCommandEvent &event) {
+        wxMessageBox(
+                "Silver Emulator\n\nA Game Boy / Game Boy Color / Game Boy Advance emulator",
+                "About Silver Emulator",
+                wxOK | wxICON_INFORMATION,
+                view_);
+    }
+
+    void MainPresenter::onMenuSettings(wxCommandEvent &event) {
+
+        // Create settings presenter with reference to our app model
+        SettingsPresenter settingsPresenter(*model_, view_);
+
+        // Show modal dialog
+        if(settingsPresenter.showModal() == wxID_OK) {
+            // Settings have been updated in model_->settings
+            // We could update the main view here if needed
+            updateView();
+        }
+    }
+
+    void MainPresenter::onEmulatorPlay(wxCommandEvent &event) {
+        if(!model_->emulator.isRomLoaded()) {
+            return;
+        }
+
+        if(model_->emulator.isPaused()) {
+            model_->emulator.resume();
+        } else {
+            model_->emulator.start();
+        }
+
+        updateView();
+    }
+
+    void MainPresenter::onEmulatorPause(wxCommandEvent &event) {
+        if(model_->emulator.isRunning()) {
+            model_->emulator.pause();
+            updateView();
+        }
+    }
+
+    void MainPresenter::onEmulatorReset(wxCommandEvent &event) {
+        if(model_->emulator.isRomLoaded()) {
+            model_->emulator.reset();
+            updateView();
+        }
+    }
+
+    void MainPresenter::onDebugMemory(wxCommandEvent &event) {
+        wxMessageBox("Memory viewer not yet implemented", "Info", wxOK | wxICON_INFORMATION, view_);
+    }
+
+    void MainPresenter::onDebugRegisters(wxCommandEvent &event) {
+        wxMessageBox("Register viewer not yet implemented", "Info", wxOK | wxICON_INFORMATION, view_);
+    }
+
+    void MainPresenter::onDebugDisassembler(wxCommandEvent &event) {
+        wxMessageBox("Disassembler not yet implemented", "Info", wxOK | wxICON_INFORMATION, view_);
+    }
+
+    void MainPresenter::onViewFullscreen(wxCommandEvent &event) { view_->ShowFullScreen(!view_->IsFullScreen()); }
+
+    void MainPresenter::onViewScale(wxCommandEvent &event) {
+        int   id                       = event.GetId();
+        float scale                    = static_cast<float>(id - Views::MainView::ID_VIEW_SCALE_1X + 1);
+
+        model_->settings.display_scale = scale;
+
+        // TODO: Apply scale to emulator view
+    }
+
+} // namespace Silver::Presenters

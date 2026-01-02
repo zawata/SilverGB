@@ -101,7 +101,7 @@ private:
 };
 
 Silver::GamepadManager::GamepadManager() {
-    if(SDL_Init(SDL_INIT_JOYSTICK) < 0) {
+    if(!SDL_Init(SDL_INIT_JOYSTICK)) {
         std::cout << "error iniitializing joystick" << SDL_GetError();
         return;
     }

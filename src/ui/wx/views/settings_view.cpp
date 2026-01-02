@@ -1,0 +1,412 @@
+#include "settings_view.hpp"
+
+#include <algorithm>
+#include <wx/sizer.h>
+#include <wx/stattext.h>
+
+namespace Silver::Views {
+
+    SettingsView::SettingsView(wxWindow *parent) :
+        wxDialog(
+                parent, wxID_ANY, "Settings", wxDefaultPosition, wxSize(500, 500),
+                wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
+        biosPathText_(nullptr),
+        biosButton_(nullptr),
+        biosHashLabel_(nullptr),
+        deviceChoice_(nullptr),
+        inputPanel_(nullptr),
+        inputWidget_(nullptr),
+        dpadList_(nullptr),
+        actionList_(nullptr),
+        inputInstructionLabel_(nullptr),
+        audioDeviceChoice_(nullptr),
+        volumeSlider_(nullptr),
+        channel1Check_(nullptr),
+        channel2Check_(nullptr),
+        channel3Check_(nullptr),
+        channel4Check_(nullptr),
+        colorProfileChoice_(nullptr),
+        customPalettePanel_(nullptr),
+        paletteWidget_(nullptr),
+        filterChoice_(nullptr),
+        scaleChoice_(nullptr),
+        okButton_(nullptr),
+        cancelButton_(nullptr),
+        applyButton_(nullptr) {
+        wxDialog::SetMinSize(wxSize(400, 500));
+        wxBoxSizer *mainSizer = new wxBoxSizer(wxVERTICAL);
+
+        // Create notebook with tabs
+        notebook_             = new wxNotebook(this, wxID_ANY);
+        createSystemTab(notebook_);
+        createInputTab(notebook_);
+        createAudioTab(notebook_);
+        createVideoTab(notebook_);
+
+        mainSizer->Add(notebook_, 1, wxEXPAND | wxALL, 5);
+
+        // Add dialog buttons
+        wxSizer *buttonSizer = createButtonSizer();
+        mainSizer->Add(buttonSizer, 0, wxEXPAND | wxALL, 5);
+
+        SetSizer(mainSizer);
+        Centre();
+
+        // Bind color profile change event
+        colorProfileChoice_->Bind(wxEVT_CHOICE, &SettingsView::onColorProfileChanged, this);
+    }
+
+    void SettingsView::createSystemTab(wxNotebook *notebook) {
+        wxPanel      *panel     = new wxPanel(notebook);
+        wxBoxSizer   *sizer     = new wxBoxSizer(wxVERTICAL);
+
+        // BIOS File section
+        wxStaticText *biosLabel = new wxStaticText(panel, wxID_ANY, "BIOS File:");
+        sizer->Add(biosLabel, 0, wxALL, 5);
+
+        wxBoxSizer *biosSizer = new wxBoxSizer(wxHORIZONTAL);
+        biosPathText_         = new wxTextCtrl(panel, wxID_ANY);
+        biosSizer->Add(biosPathText_, 1, wxEXPAND | wxALL, 5);
+
+        biosButton_ = new wxButton(panel, wxID_ANY, "Browse...");
+        biosSizer->Add(biosButton_, 0, wxALL, 5);
+
+        sizer->Add(biosSizer, 0, wxEXPAND, 0);
+
+        // BIOS Hash display
+        biosHashLabel_ = new wxStaticText(panel, wxID_ANY, "Hash: (none)");
+        sizer->Add(biosHashLabel_, 0, wxALL, 5);
+
+        // Device selection
+        wxStaticText *deviceLabel = new wxStaticText(panel, wxID_ANY, "Device to Emulate:");
+        sizer->Add(deviceLabel, 0, wxALL, 10);
+
+        deviceChoice_ = new wxChoice(panel, wxID_ANY);
+        deviceChoice_->Append("Game Boy");
+        deviceChoice_->Append("Game Boy Color");
+        deviceChoice_->Append("Game Boy Advance");
+        deviceChoice_->SetSelection(0);
+        sizer->Add(deviceChoice_, 0, wxEXPAND | wxALL, 5);
+
+        panel->SetSizer(sizer);
+        notebook->AddPage(panel, "System", true);
+    }
+
+    void SettingsView::createInputTab(wxNotebook *notebook) {
+        inputPanel_            = new wxPanel(notebook);
+        auto *sizer            = new wxBoxSizer(wxVERTICAL);
+
+        // Instruction label
+        inputInstructionLabel_ = new wxStaticText(
+                inputPanel_, wxID_ANY, "Select a button from the list or image to change its binding.");
+        sizer->Add(inputInstructionLabel_, 0, wxALL, 10);
+
+        // Game Boy input widget (Top)
+        inputWidget_ = new Widgets::GameBoyInputWidget(inputPanel_);
+        inputWidget_->SetMinSize(wxSize(400, 180));
+        sizer->Add(inputWidget_, 0, wxALL | wxALIGN_CENTER_HORIZONTAL, 10);
+
+        // Lists Container (Bottom)
+        auto *listsSizer = new wxBoxSizer(wxHORIZONTAL);
+
+        // D-Pad List (Left)
+        auto *leftSizer  = new wxBoxSizer(wxVERTICAL);
+        leftSizer->SetMinSize(wxSize(100, 100));
+        auto *dpadLabel = new wxStaticText(inputPanel_, wxID_ANY, "D-Pad");
+        leftSizer->Add(dpadLabel, 0, wxALL, 5);
+
+        dpadList_ = new wxListCtrl(
+                inputPanel_,
+                wxID_ANY,
+                wxDefaultPosition,
+                wxSize(100, 100),
+                wxLC_REPORT | wxLC_SINGLE_SEL | wxLC_NO_HEADER);
+        dpadList_->InsertColumn(0, "Button", wxLIST_FORMAT_LEFT, 80);
+        dpadList_->InsertColumn(1, "Binding", wxLIST_FORMAT_LEFT);
+        leftSizer->Add(dpadList_, 1, wxEXPAND | wxALL, 0);
+
+        listsSizer->Add(leftSizer, 1, wxEXPAND | wxALL, 5);
+
+        // Action List (Right)
+        auto *rightSizer = new wxBoxSizer(wxVERTICAL);
+        rightSizer->SetMinSize(wxSize(100, 100));
+        auto *actionLabel = new wxStaticText(inputPanel_, wxID_ANY, "Action Buttons");
+        rightSizer->Add(actionLabel, 0, wxALL, 5);
+
+        actionList_ = new wxListCtrl(
+                inputPanel_,
+                wxID_ANY,
+                wxDefaultPosition,
+                wxSize(100, 100),
+                wxLC_REPORT | wxLC_SINGLE_SEL | wxLC_NO_HEADER);
+        actionList_->InsertColumn(0, "Button", wxLIST_FORMAT_LEFT, 80);
+        actionList_->InsertColumn(1, "Binding", wxLIST_FORMAT_LEFT);
+        rightSizer->Add(actionList_, 1, wxEXPAND | wxALL, 0);
+
+        listsSizer->Add(rightSizer, 1, wxEXPAND | wxALL, 5);
+
+        sizer->Add(listsSizer, 1, wxEXPAND | wxALL, 5);
+
+        inputPanel_->SetSizer(sizer);
+        inputPanel_->Layout(); // Force layout update
+        notebook->AddPage(inputPanel_, "Input", false);
+    }
+
+    bool SettingsView::isInputTabFocused() {
+        return notebook_->GetSelection() == 1; // Assuming Input tab is at index 1
+    }
+
+    void SettingsView::createAudioTab(wxNotebook *notebook) {
+        wxPanel    *panel       = new wxPanel(notebook);
+        wxBoxSizer *sizer       = new wxBoxSizer(wxVERTICAL);
+
+        // Audio device selection
+        auto       *deviceLabel = new wxStaticText(panel, wxID_ANY, "Output Device:");
+        sizer->Add(deviceLabel, 0, wxALL, 5);
+
+        audioDeviceChoice_ = new wxChoice(panel, wxID_ANY);
+        audioDeviceChoice_->Append("Default");
+        audioDeviceChoice_->SetSelection(0);
+        sizer->Add(audioDeviceChoice_, 0, wxEXPAND | wxALL, 5);
+
+        // Volume slider
+        auto *volumeLabel = new wxStaticText(panel, wxID_ANY, "Master Volume:");
+        sizer->Add(volumeLabel, 0, wxALL, 10);
+
+        volumeSlider_ = new wxSlider(
+                panel, wxID_ANY, 100, 0, 150, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL | wxSL_LABELS);
+        sizer->Add(volumeSlider_, 0, wxEXPAND | wxALL, 5);
+
+        // Channel disabling (for debugging)
+        auto *channelLabel = new wxStaticText(panel, wxID_ANY, "Disable Audio Channels (for debugging):");
+        sizer->Add(channelLabel, 0, wxALL, 10);
+
+        channel1Check_ = new wxCheckBox(panel, wxID_ANY, "Channel 1 (Pulse)");
+        channel1Check_->SetValue(true);
+        sizer->Add(channel1Check_, 0, wxALL, 5);
+
+        channel2Check_ = new wxCheckBox(panel, wxID_ANY, "Channel 2 (Pulse)");
+        channel2Check_->SetValue(true);
+        sizer->Add(channel2Check_, 0, wxALL, 5);
+
+        channel3Check_ = new wxCheckBox(panel, wxID_ANY, "Channel 3 (Wave)");
+        channel3Check_->SetValue(true);
+        sizer->Add(channel3Check_, 0, wxALL, 5);
+
+        channel4Check_ = new wxCheckBox(panel, wxID_ANY, "Channel 4 (Noise)");
+        channel4Check_->SetValue(true);
+        sizer->Add(channel4Check_, 0, wxALL, 5);
+
+        panel->SetSizer(sizer);
+        notebook->AddPage(panel, "Audio", false);
+    }
+
+    void SettingsView::createVideoTab(wxNotebook *notebook) {
+        auto *panel        = new wxPanel(notebook);
+        auto *sizer        = new wxBoxSizer(wxVERTICAL);
+
+        // Color profile
+        auto *profileLabel = new wxStaticText(panel, wxID_ANY, "Color Profile:");
+        sizer->Add(profileLabel, 0, wxALL, 5);
+
+        colorProfileChoice_ = new wxChoice(panel, wxID_ANY);
+        colorProfileChoice_->Append("Original Game Boy");
+        colorProfileChoice_->Append("Game Boy Color");
+        colorProfileChoice_->Append("Custom");
+        colorProfileChoice_->SetSelection(0);
+        sizer->Add(colorProfileChoice_, 0, wxEXPAND | wxALL, 5);
+
+        // Custom palette panel with color palette widget
+        customPalettePanel_     = new wxPanel(panel);
+        wxBoxSizer *customSizer = new wxBoxSizer(wxVERTICAL);
+
+        auto       *customLabel = new wxStaticText(customPalettePanel_, wxID_ANY, "Custom Palette Colors:");
+        customSizer->Add(customLabel, 0, wxALL, 5);
+
+        paletteWidget_ = new Widgets::ColorPaletteWidget(customPalettePanel_);
+        paletteWidget_->setEditable(true);
+        customSizer->Add(paletteWidget_, 0, wxALL, 5);
+
+        customPalettePanel_->SetSizer(customSizer);
+        customPalettePanel_->Hide(); // Hidden by default
+        sizer->Add(customPalettePanel_, 0, wxEXPAND | wxALL, 5);
+
+        // Filter selection
+        auto *filterLabel = new wxStaticText(panel, wxID_ANY, "Display Filter:");
+        sizer->Add(filterLabel, 0, wxALL, 10);
+
+        filterChoice_ = new wxChoice(panel, wxID_ANY);
+        filterChoice_->Append("None (Sharp Pixels)");
+        filterChoice_->Append("Nearest Neighbor");
+        filterChoice_->Append("Bilinear");
+        filterChoice_->Append("Scale2x");
+        filterChoice_->SetSelection(0);
+        sizer->Add(filterChoice_, 0, wxEXPAND | wxALL, 5);
+
+        // Scale selection
+        auto *scaleLabel = new wxStaticText(panel, wxID_ANY, "Display Scale:");
+        sizer->Add(scaleLabel, 0, wxALL, 10);
+
+        scaleChoice_ = new wxChoice(panel, wxID_ANY);
+        scaleChoice_->Append("1x (160x144)");
+        scaleChoice_->Append("2x (320x288)");
+        scaleChoice_->Append("3x (480x432)");
+        scaleChoice_->Append("4x (640x576)");
+        scaleChoice_->SetSelection(1); // Default to 2x
+        sizer->Add(scaleChoice_, 0, wxEXPAND | wxALL, 5);
+
+        panel->SetSizer(sizer);
+        notebook->AddPage(panel, "Video", false);
+    }
+
+    wxSizer *SettingsView::createButtonSizer() {
+        auto *sizer = new wxBoxSizer(wxHORIZONTAL);
+
+        // Add stretch to push buttons to the right
+        sizer->AddStretchSpacer(1);
+
+        okButton_ = new wxButton(this, wxID_OK, "OK");
+        sizer->Add(okButton_, 0, wxALL, 5);
+
+        cancelButton_ = new wxButton(this, wxID_CANCEL, "Cancel");
+        sizer->Add(cancelButton_, 0, wxALL, 5);
+
+        applyButton_ = new wxButton(this, wxID_APPLY, "Apply");
+        sizer->Add(applyButton_, 0, wxALL, 5);
+
+        return sizer;
+    }
+
+    void SettingsView::loadFromModel(const Models::SettingsModel &settings) {
+        // System tab
+        biosPathText_->SetValue(settings.bios_path);
+        if(!settings.bios_hash.empty()) {
+            biosHashLabel_->SetLabel(wxString::Format("Hash: %s", settings.bios_hash));
+        }
+
+        int deviceIndex = 0;
+        switch(settings.device) {
+        case Models::Device::GameBoy:        deviceIndex = 0; break;
+        case Models::Device::GameBoyColor:   deviceIndex = 1; break;
+        case Models::Device::GameBoyAdvance: deviceIndex = 2; break;
+        }
+        deviceChoice_->SetSelection(deviceIndex);
+
+        // Audio tab
+        volumeSlider_->SetValue(static_cast<int>(settings.audio_volume * 100.0f));
+
+        const auto &disabled = settings.disabled_channels;
+        channel1Check_->SetValue(std::find(disabled.begin(), disabled.end(), 1) != disabled.end());
+        channel2Check_->SetValue(std::find(disabled.begin(), disabled.end(), 2) != disabled.end());
+        channel3Check_->SetValue(std::find(disabled.begin(), disabled.end(), 3) != disabled.end());
+        channel4Check_->SetValue(std::find(disabled.begin(), disabled.end(), 4) != disabled.end());
+
+        // Video tab
+        int profileIndex = 0;
+        switch(settings.color_profile) {
+        case Models::ColorProfile::OriginalGameBoy: profileIndex = 0; break;
+        case Models::ColorProfile::GameBoyColor:    profileIndex = 1; break;
+        case Models::ColorProfile::Custom:          profileIndex = 2; break;
+        }
+        colorProfileChoice_->SetSelection(profileIndex);
+
+        // Load custom palette into widget
+        paletteWidget_->setPalette(settings.custom_palette);
+
+        // Show/hide custom palette panel based on profile
+        if(settings.color_profile == Models::ColorProfile::Custom) {
+            customPalettePanel_->Show();
+        } else {
+            customPalettePanel_->Hide();
+        }
+
+        int filterIndex = 0;
+        switch(settings.filter) {
+        case Models::Filter::None:            filterIndex = 0; break;
+        case Models::Filter::NearestNeighbor: filterIndex = 1; break;
+        case Models::Filter::Bilinear:        filterIndex = 2; break;
+        case Models::Filter::Scale2x:         filterIndex = 3; break;
+        }
+        filterChoice_->SetSelection(filterIndex);
+
+        int scaleIndex = 1; // Default to 2x
+        if(settings.display_scale >= 0.9f && settings.display_scale <= 1.1f) {
+            scaleIndex = 0;
+        } else if(settings.display_scale >= 1.9f && settings.display_scale <= 2.1f) {
+            scaleIndex = 1;
+        } else if(settings.display_scale >= 2.9f && settings.display_scale <= 3.1f) {
+            scaleIndex = 2;
+        } else if(settings.display_scale >= 3.9f && settings.display_scale <= 4.1f) {
+            scaleIndex = 3;
+        }
+        scaleChoice_->SetSelection(scaleIndex);
+    }
+
+    void SettingsView::saveToModel(Models::SettingsModel &settings) const {
+        // System tab
+        settings.bios_path = biosPathText_->GetValue().ToStdString();
+
+        switch(deviceChoice_->GetSelection()) {
+        case 0:  settings.device = Models::Device::GameBoy; break;
+        case 1:  settings.device = Models::Device::GameBoyColor; break;
+        case 2:  settings.device = Models::Device::GameBoyAdvance; break;
+        default: settings.device = Models::Device::GameBoy; break;
+        }
+
+        // Audio tab
+        settings.audio_volume = (float)volumeSlider_->GetValue() / 100.0f;
+
+        settings.disabled_channels.clear();
+        if(channel1Check_->GetValue()) {
+            settings.disabled_channels.push_back(1);
+        }
+        if(channel2Check_->GetValue()) {
+            settings.disabled_channels.push_back(2);
+        }
+        if(channel3Check_->GetValue()) {
+            settings.disabled_channels.push_back(3);
+        }
+        if(channel4Check_->GetValue()) {
+            settings.disabled_channels.push_back(4);
+        }
+
+        // Video tab
+        switch(colorProfileChoice_->GetSelection()) {
+        case 0:  settings.color_profile = Models::ColorProfile::OriginalGameBoy; break;
+        case 1:  settings.color_profile = Models::ColorProfile::GameBoyColor; break;
+        case 2:  settings.color_profile = Models::ColorProfile::Custom; break;
+        default: settings.color_profile = Models::ColorProfile::OriginalGameBoy; break;
+        }
+
+        // Save custom palette from widget
+        settings.custom_palette = paletteWidget_->getPalette();
+
+        switch(filterChoice_->GetSelection()) {
+        case 0:  settings.filter = Models::Filter::None; break;
+        case 1:  settings.filter = Models::Filter::NearestNeighbor; break;
+        case 2:  settings.filter = Models::Filter::Bilinear; break;
+        case 3:  settings.filter = Models::Filter::Scale2x; break;
+        default: settings.filter = Models::Filter::None; break;
+        }
+
+        switch(scaleChoice_->GetSelection()) {
+        case 0:  settings.display_scale = 1.0f; break;
+        case 1:  settings.display_scale = 2.0f; break;
+        case 2:  settings.display_scale = 3.0f; break;
+        case 3:  settings.display_scale = 4.0f; break;
+        default: settings.display_scale = 2.0f; break;
+        }
+    }
+
+    void SettingsView::onColorProfileChanged(wxCommandEvent &event) {
+        // Show custom palette panel only when Custom profile is selected
+        bool isCustom = (colorProfileChoice_->GetSelection() == 2);
+        if(isCustom) {
+            customPalettePanel_->Show();
+        } else {
+            customPalettePanel_->Hide();
+        }
+        customPalettePanel_->GetParent()->Layout();
+    }
+
+} // namespace Silver::Views

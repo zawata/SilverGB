@@ -2,9 +2,11 @@ add_library(util
         "file.cpp"
         "log.cpp")
 
+set_target_properties(util PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 find_package(ZLIB REQUIRED)
 
-target_include_directories(gb_core
+target_include_directories(util
         PRIVATE "."
         PUBLIC "../")
 
