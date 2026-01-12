@@ -312,6 +312,16 @@ namespace Silver::Views {
         deviceChoice_->SetSelection(deviceIndex);
 
         // Audio tab
+
+        if(settings.audio_device.empty()) {
+
+            audioDeviceChoice_->SetStringSelection("Default");
+
+        } else {
+
+            audioDeviceChoice_->SetStringSelection(settings.audio_device);
+        }
+
         volumeSlider_->SetValue(static_cast<int>(settings.audio_volume * 100.0f));
 
         const auto &disabled = settings.disabled_channels;
@@ -374,6 +384,8 @@ namespace Silver::Views {
 
         // Audio tab
         settings.audio_volume = (float)volumeSlider_->GetValue() / 100.0f;
+        std::string selection = audioDeviceChoice_->GetStringSelection().ToStdString();
+        settings.audio_device = (selection == "Default") ? "" : selection;
 
         settings.disabled_channels.clear();
         if(channel1Check_->GetValue()) {

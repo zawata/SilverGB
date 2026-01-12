@@ -16,19 +16,22 @@ namespace Silver {
     };
 
     struct AudioManager {
+        AudioManager();
         ~AudioManager();
 
-        static AudioManager     *init_audio(std::shared_ptr<Silver::Core> core);
+        // No longer a static factory, use constructor
+        // static AudioManager     *init_audio(std::shared_ptr<Silver::Core> core);
+
+        void                     set_core(std::shared_ptr<Silver::Core> core);
 
         void                     start_audio();
         void                     stop_audio();
+        void                     set_volume(float volume);
 
         std::vector<AudioDevice> get_audio_devices();
         void                     set_audio_device(std::optional<Silver::AudioDevice> const &maybe_dev);
 
     private:
-        explicit AudioManager();
-
         void                          create_stream(std::optional<Silver::AudioDevice> const &device);
         void                          close_stream();
 

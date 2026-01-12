@@ -36,6 +36,14 @@ namespace Silver::Views {
         wxStaticText                *inputInstructionLabel() { return inputInstructionLabel_; }
         [[nodiscard]] bool           isInputTabActive() const { return inputPanel_ && inputPanel_->IsShown(); }
 
+        // Audio widgets
+        wxChoice                    *audioDeviceChoice() { return audioDeviceChoice_; }
+        wxSlider                    *volumeSlider() { return volumeSlider_; }
+        wxCheckBox                  *channel1Check() { return channel1Check_; }
+        wxCheckBox                  *channel2Check() { return channel2Check_; }
+        wxCheckBox                  *channel3Check() { return channel3Check_; }
+        wxCheckBox                  *channel4Check() { return channel4Check_; }
+
     private:
         void                         createSystemTab(wxNotebook *notebook);
         void                         createInputTab(wxNotebook *notebook);

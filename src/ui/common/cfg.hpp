@@ -32,10 +32,11 @@ struct Config_EmulationSettings {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_EmulationSettings, bios_file, enable_frame_skip, frame_skip)
 
 struct Config_AudioSettings {
-    bool enable = true;
-    int  volume = 100;
+    bool        enable = true;
+    int         volume = 100;
+    std::string device = "";
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_AudioSettings, enable, volume)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_AudioSettings, enable, volume, device)
 
 struct Config_InputMapping {
     int type;  // 0=Keyboard, 1=Gamepad

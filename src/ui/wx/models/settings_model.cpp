@@ -24,7 +24,7 @@ namespace Silver::Models {
         filter(Filter::None),
         audio_volume(0.8f),
         audio_enabled(true),
-        audio_device("default"),
+        audio_device(""),
         disabled_channels(),
         button_mappings(defaultButtonMappings()),
         recent_files(),
@@ -143,6 +143,7 @@ namespace Silver::Models {
             auto audio    = j.value("audio", Config_AudioSettings {});
             audio_volume  = (float)audio.volume / 100.0f;
             audio_enabled = audio.enable;
+            audio_device  = audio.device;
 
             // Input
             auto input    = j.value("input", Config_InputSettings {});
@@ -191,6 +192,7 @@ namespace Silver::Models {
             Config_AudioSettings audio;
             audio.volume = (int)(audio_volume * 100.0f);
             audio.enable = audio_enabled;
+            audio.device = audio_device;
             j["audio"]   = audio;
 
             // Input

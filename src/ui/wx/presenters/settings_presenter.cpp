@@ -35,6 +35,19 @@ namespace Silver::Presenters {
     }
 
     void SettingsPresenter::populateView() {
+        // Populate Audio Devices
+        auto choice = view_->audioDeviceChoice();
+        choice->Clear();
+        choice->Append("Default");
+
+        if(auto audioManager = appModel_.emulator.audioManager()) {
+            auto devices = audioManager->get_audio_devices();
+            for(const auto &dev : devices) {
+                choice->Append(dev.name);
+            }
+        }
+        choice->SetSelection(0);
+
         view_->loadFromModel(appModel_.settings);
         refreshInputList();
     }
@@ -294,6 +307,27 @@ namespace Silver::Presenters {
         // Sync tracker back to settings model for persistence
         appModel_.settings.updateFromInputManager(appModel_.inputManager);
 
+        // Apply Audio Device
+        if(auto audioManager = appModel_.emulator.audioManager()) {
+            std::string deviceName = appModel_.settings.audio_device;
+            if(deviceName.empty()) {
+                audioManager->set_audio_device(std::nullopt);
+            } else {
+                auto                               devices = audioManager->get_audio_devices();
+                std::optional<Silver::AudioDevice> targetDev;
+                for(const auto &dev : devices) {
+                    if(dev.name == deviceName) {
+                        targetDev = dev;
+                        break;
+                    }
+                }
+                audioManager->set_audio_device(targetDev);
+            }
+
+            // Apply Volume
+            audioManager->set_volume(appModel_.settings.audio_volume);
+        }
+
         if(!appModel_.saveSettings()) {
             LogWarn("SettingsPresenter") << "Could not save settings to file";
         }
@@ -313,6 +347,27 @@ namespace Silver::Presenters {
 
         // Sync tracker back to settings model for persistence
         appModel_.settings.updateFromInputManager(appModel_.inputManager);
+
+        // Apply Audio Device
+        if(auto audioManager = appModel_.emulator.audioManager()) {
+            std::string deviceName = appModel_.settings.audio_device;
+            if(deviceName.empty()) {
+                audioManager->set_audio_device(std::nullopt);
+            } else {
+                auto                               devices = audioManager->get_audio_devices();
+                std::optional<Silver::AudioDevice> targetDev;
+                for(const auto &dev : devices) {
+                    if(dev.name == deviceName) {
+                        targetDev = dev;
+                        break;
+                    }
+                }
+                audioManager->set_audio_device(targetDev);
+            }
+
+            // Apply Volume
+            audioManager->set_volume(appModel_.settings.audio_volume);
+        }
 
         if(!appModel_.saveSettings()) {
             wxLogWarning("Could not save settings to file");

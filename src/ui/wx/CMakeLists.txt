@@ -29,6 +29,7 @@ set(UTIL_SOURCES
 	utils/rom_loader.cpp
 	../common/input/manager.cpp
 	../common/input/gamepad_sdlinput.cpp
+	../common/audio/audio_sdlaudio.cpp
 )
 
 # Combine all sources

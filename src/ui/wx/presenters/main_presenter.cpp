@@ -11,6 +11,23 @@ namespace Silver::Presenters {
         model_(std::make_unique<Models::AppModel>()), view_(new Views::MainView()) {
         model_->loadSettings();
 
+        // Apply Audio Device from Settings
+        if(auto audioManager = model_->emulator.audioManager()) {
+            std::string deviceName = model_->settings.audio_device;
+            if(!deviceName.empty()) {
+                auto devices = audioManager->get_audio_devices();
+                for(const auto &dev : devices) {
+                    if(dev.name == deviceName) {
+                        audioManager->set_audio_device(dev);
+                        break;
+                    }
+                }
+            }
+
+            // Apply Volume
+            audioManager->set_volume(model_->settings.audio_volume);
+        }
+
         bindEvents();
         updateView();
     }
