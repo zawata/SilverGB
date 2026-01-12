@@ -5,7 +5,7 @@
 #include "gtk_application.hpp"
 
 struct GenericTexture {
-    virtual ~GenericTexture() = default;
+    virtual ~GenericTexture()               = default;
 
     using SizeType                          = std::pair<u16, u16>;
 

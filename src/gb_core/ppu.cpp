@@ -415,7 +415,7 @@ void PPU::process_tile_line(std::array<fifo_color_t, 8> &arr, u8 byte_1, u8 byte
         color.palette        = &bg_palettes[palette_idx];
         color.is_transparent = false;
 
-        arr[i] = color;
+        arr[i]               = color;
     }
 }
 
@@ -635,7 +635,7 @@ void PPU::ppu_tick_vram() {
         // TODO: this should be moved out of the idle clocking as it makes
         // the first fetch 2 clock cycles too long
         if(bg_fifo->size() == 0) {
-            std::array<fifo_color_t, 8> arr = { 0 };
+            std::array<fifo_color_t, 8> arr = {0};
             this->process_tile_line(arr, tile_byte_1, tile_byte_2, attr_byte);
             for(const fifo_color_t pixel : arr) {
                 bg_fifo->enqueue(pixel);

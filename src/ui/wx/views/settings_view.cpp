@@ -122,7 +122,7 @@ namespace Silver::Views {
                 wxSize(100, 100),
                 wxLC_REPORT | wxLC_SINGLE_SEL | wxLC_NO_HEADER);
         dpadList_->InsertColumn(0, "Button", wxLIST_FORMAT_LEFT, 80);
-        dpadList_->InsertColumn(1, "Binding", wxLIST_FORMAT_LEFT);
+        dpadList_->InsertColumn(1, "Binding", wxLIST_FORMAT_LEFT, 135);
         leftSizer->Add(dpadList_, 1, wxEXPAND | wxALL, 0);
 
         listsSizer->Add(leftSizer, 1, wxEXPAND | wxALL, 5);
@@ -140,20 +140,39 @@ namespace Silver::Views {
                 wxSize(100, 100),
                 wxLC_REPORT | wxLC_SINGLE_SEL | wxLC_NO_HEADER);
         actionList_->InsertColumn(0, "Button", wxLIST_FORMAT_LEFT, 80);
-        actionList_->InsertColumn(1, "Binding", wxLIST_FORMAT_LEFT);
+        actionList_->InsertColumn(1, "Binding", wxLIST_FORMAT_LEFT, 135);
         rightSizer->Add(actionList_, 1, wxEXPAND | wxALL, 0);
 
         listsSizer->Add(rightSizer, 1, wxEXPAND | wxALL, 5);
 
         sizer->Add(listsSizer, 1, wxEXPAND | wxALL, 5);
 
+        // Auto-resize columns
+        auto resizeColumn = [](wxListCtrl *list) {
+            if(!list) {
+                return;
+            }
+            int width     = list->GetClientSize().GetWidth();
+            int col0Width = list->GetColumnWidth(0);
+            int remaining = width - col0Width;
+            if(remaining > 0) {
+                list->SetColumnWidth(1, remaining);
+            }
+        };
+
+        dpadList_->Bind(wxEVT_SIZE, [resizeColumn, this](wxSizeEvent &event) {
+            resizeColumn(dpadList_);
+            event.Skip();
+        });
+
+        actionList_->Bind(wxEVT_SIZE, [resizeColumn, this](wxSizeEvent &event) {
+            resizeColumn(actionList_);
+            event.Skip();
+        });
+
         inputPanel_->SetSizer(sizer);
         inputPanel_->Layout(); // Force layout update
         notebook->AddPage(inputPanel_, "Input", false);
-    }
-
-    bool SettingsView::isInputTabFocused() {
-        return notebook_->GetSelection() == 1; // Assuming Input tab is at index 1
     }
 
     void SettingsView::createAudioTab(wxNotebook *notebook) {

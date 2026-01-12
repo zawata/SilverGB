@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "ui/common/binding.hpp"
+#include "ui/common/input/manager.hpp"
 
 namespace Silver::Models {
 
@@ -44,20 +44,6 @@ namespace Silver::Models {
         }
     };
 
-    /// Emulator button
-    enum class EmulatorButton {
-        DPadButtonsStart = 0,
-        Up               = 0,
-        Down             = 1,
-        Left             = 2,
-        Right            = 3,
-        DPadButtonsEnd   = 4,
-        A                = 4,
-        B                = 5,
-        Start            = 6,
-        Select           = 7
-    };
-
     /// Model representing user settings
     /// No UI dependencies - pure business logic
     class SettingsModel {
@@ -66,40 +52,38 @@ namespace Silver::Models {
         ~SettingsModel() = default;
 
         // System settings
-        std::string                                         bios_path;
-        std::string                                         bios_hash;
-        Device                                              device;
+        std::string                                        bios_path;
+        std::string                                        bios_hash;
+        Device                                             device;
 
         // Display settings
-        float                                               display_scale;
-        bool                                                fullscreen;
-        ColorProfile                                        color_profile;
-        std::array<Color, 4>                                custom_palette;
-        Filter                                              filter;
+        float                                              display_scale;
+        bool                                               fullscreen;
+        ColorProfile                                       color_profile;
+        std::array<Color, 4>                               custom_palette;
+        Filter                                             filter;
 
         // Audio settings
-        float                                               audio_volume;
-        bool                                                audio_enabled;
-        std::string                                         audio_device;
-        std::vector<uint8_t>                                disabled_channels;
+        float                                              audio_volume;
+        bool                                               audio_enabled;
+        std::string                                        audio_device;
+        std::vector<uint8_t>                               disabled_channels;
 
-        // Input settings (legacy and new)
-        std::map<std::string, std::string>                  key_bindings; // Legacy
-        std::map<EmulatorButton, std::vector<InputMapping>> button_mappings;
+        std::map<Input::Button, std::vector<InputMapping>> button_mappings;
 
         // File history
-        std::vector<std::string>                            recent_files;
-        size_t                                              max_recent_files;
+        std::vector<std::string>                           recent_files;
+        size_t                                             max_recent_files;
 
         // Methods
-        void                                                addRecentFile(const std::string &path);
-        bool                                                loadFromFile(const std::string &path);
-        bool                                                saveToFile(const std::string &path) const;
-        void                                                populateTracker(Binding::Tracker& tracker) const;
+        void                                               addRecentFile(const std::string &path);
+        bool                                               loadFromFile(const std::string &path);
+        bool                                               saveToFile(const std::string &path) const;
+        void populateInputManager(std::shared_ptr<Input::InputManager> &inputManager) const;
+        void updateFromInputManager(std::shared_ptr<Input::InputManager> &inputManager);
 
     private:
-        static std::map<std::string, std::string>                  defaultKeyBindings();
-        static std::map<EmulatorButton, std::vector<InputMapping>> defaultButtonMappings();
+        static std::map<Input::Button, std::vector<InputMapping>> defaultButtonMappings();
     };
 
 } // namespace Silver::Models

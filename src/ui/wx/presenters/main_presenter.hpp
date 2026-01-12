@@ -39,6 +39,11 @@ namespace Silver::Presenters {
         void                              onViewFullscreen(wxCommandEvent &event);
         void                              onViewScale(wxCommandEvent &event);
 
+        void                              onKeyDown(wxKeyEvent &event);
+        void                              onKeyUp(wxKeyEvent &event);
+
+        void                              onIdle(wxIdleEvent &event);
+
         std::unique_ptr<Models::AppModel> model_;
         Views::MainView                  *view_; // Owned by wxWidgets
     };

@@ -14,7 +14,10 @@
 namespace Silver::Models {
 
     AppModel::AppModel() :
-        emulator(), settings() { }
+        emulator(),
+        settings(),
+        gamepadManager(std::make_shared<Silver::GamepadManager>()),
+        inputManager(std::make_shared<Silver::Input::InputManager>()) { }
 
     std::string AppModel::getConfigPath() {
         std::string config_dir;
@@ -63,13 +66,13 @@ namespace Silver::Models {
 
         if(!std::filesystem::exists(settings_path)) {
             // Populate tracker with defaults if no file exists
-            settings.populateTracker(tracker);
+            settings.populateInputManager(inputManager);
             return false;
         }
 
         bool result = settings.loadFromFile(settings_path.string());
-        if (result) {
-            settings.populateTracker(tracker);
+        if(result) {
+            settings.populateInputManager(inputManager);
         }
         return result;
     }

@@ -3,25 +3,32 @@
 #include <wx/filedlg.h>
 #include <wx/msgdlg.h>
 
-#include "wx/choice.h"
+#include "ui/common/input/manager.hpp"
 
 namespace Silver::Presenters {
+
+    // Helper: Convert wxKeyEvent to GenericInput
+    static Input::GenericInput fromWxKeyEvent(const wxKeyEvent &event) {
+        return Input::makeKeyboardInput(event.GetKeyCode());
+    }
 
     SettingsPresenter::SettingsPresenter(Models::AppModel &appModel, wxWindow *parent) :
         appModel_(appModel), view_(new Views::SettingsView(parent)) {
 
         // Define button groups
-        dpadButtons_
-                = {Models::EmulatorButton::Up,
-                   Models::EmulatorButton::Down,
-                   Models::EmulatorButton::Left,
-                   Models::EmulatorButton::Right};
+        dpadButtons_   = {Input::Button::Up, Input::Button::Down, Input::Button::Left, Input::Button::Right};
+        actionButtons_ = {Input::Button::A, Input::Button::B, Input::Button::Start, Input::Button::Select};
 
-        actionButtons_
-                = {Models::EmulatorButton::A,
-                   Models::EmulatorButton::B,
-                   Models::EmulatorButton::Start,
-                   Models::EmulatorButton::Select};
+        appModel_.inputManager->setRecordingOrder({
+            Input::Button::Up,
+            Input::Button::Down,
+            Input::Button::Left,
+            Input::Button::Right,
+            Input::Button::A,
+            Input::Button::B,
+            Input::Button::Start,
+            Input::Button::Select,
+        });
 
         populateView();
         bindEvents();
@@ -42,12 +49,16 @@ namespace Silver::Presenters {
         // Input List Events
         view_->dpadList()->Bind(wxEVT_LIST_ITEM_SELECTED, &SettingsPresenter::onDpadListSelected, this);
         view_->dpadList()->Bind(wxEVT_LEFT_DOWN, &SettingsPresenter::onListLeftDown, this);
+        view_->dpadList()->Bind(wxEVT_KEY_DOWN, &SettingsPresenter::onNoopKey, this);
+        view_->dpadList()->Bind(wxEVT_CHAR, &SettingsPresenter::onNoopKey, this);
 
         view_->actionList()->Bind(wxEVT_LIST_ITEM_SELECTED, &SettingsPresenter::onActionListSelected, this);
         view_->actionList()->Bind(wxEVT_LEFT_DOWN, &SettingsPresenter::onListLeftDown, this);
+        view_->actionList()->Bind(wxEVT_KEY_DOWN, &SettingsPresenter::onNoopKey, this);
+        view_->actionList()->Bind(wxEVT_CHAR, &SettingsPresenter::onNoopKey, this);
 
         // Widget Callback
-        view_->inputWidget()->setButtonCallback([this](Models::EmulatorButton btn) { this->onInputWidgetClick(btn); });
+        view_->inputWidget()->setButtonCallback([this](Input::Button btn) { this->onInputWidgetClick(btn); });
 
         // Global Key Events
         view_->Bind(wxEVT_CHAR_HOOK, &SettingsPresenter::onSettingsKeyDown, this);
@@ -57,37 +68,50 @@ namespace Silver::Presenters {
         view_->dpadList()->Bind(wxEVT_KEY_UP, &SettingsPresenter::onSettingsKeyUp, this);
         view_->actionList()->Bind(wxEVT_KEY_UP, &SettingsPresenter::onSettingsKeyUp, this);
         view_->inputWidget()->Bind(wxEVT_KEY_UP, &SettingsPresenter::onSettingsKeyUp, this);
+
+        view_->Bind(wxEVT_IDLE, &SettingsPresenter::onIdle, this);
+
+        recordingCallback_ = appModel_.inputManager->bindScoped(
+                [this](Input::RecordingEvent event) { this->onRecordingStatusChanged(event); });
     }
 
     void SettingsPresenter::refreshInputList() {
-        auto populateList = [&](wxListCtrl *list, const std::vector<Models::EmulatorButton> &buttons) {
+        auto populateList = [&](wxListCtrl *list, const std::vector<Input::Button> &buttons) {
             list->DeleteAllItems();
             for(size_t i = 0; i < buttons.size(); ++i) {
-                Models::EmulatorButton btn = buttons[i];
+                Input::Button btn = buttons[i];
 
                 // Get button name
-                wxString               name;
+                wxString      name;
                 switch(btn) {
-                case Models::EmulatorButton::Up:     name = "Up"; break;
-                case Models::EmulatorButton::Down:   name = "Down"; break;
-                case Models::EmulatorButton::Left:   name = "Left"; break;
-                case Models::EmulatorButton::Right:  name = "Right"; break;
-                case Models::EmulatorButton::A:      name = "A"; break;
-                case Models::EmulatorButton::B:      name = "B"; break;
-                case Models::EmulatorButton::Start:  name = "Start"; break;
-                case Models::EmulatorButton::Select: name = "Select"; break;
-                default:                             name = "Unknown"; break;
+                case Input::Button::Up:     name = "Up"; break;
+                case Input::Button::Down:   name = "Down"; break;
+                case Input::Button::Left:   name = "Left"; break;
+                case Input::Button::Right:  name = "Right"; break;
+                case Input::Button::A:      name = "A"; break;
+                case Input::Button::B:      name = "B"; break;
+                case Input::Button::Start:  name = "Start"; break;
+                case Input::Button::Select: name = "Select"; break;
+                default:                    name = "Unknown"; break;
                 }
 
-                // Get binding
-                wxString binding = "None";
-                if(appModel_.settings.button_mappings.count(btn) && !appModel_.settings.button_mappings[btn].empty()) {
-                    uint32_t code       = appModel_.settings.button_mappings[btn].front().input_code;
-                    wxString bindingStr = wxString::Format("%s", wxAcceleratorEntry(0, (int)code).ToString());
+                // Get binding from InputManager
+                wxString bindingStr;
+                auto     inputs = appModel_.inputManager->getInputsForButton(btn);
+
+                if(inputs.empty()) {
+                    bindingStr = "None";
+                } else {
+                    for(size_t k = 0; k < inputs.size(); ++k) {
+                        if(k > 0) {
+                            bindingStr += ", ";
+                        }
+                        bindingStr += Input::getInputDescription(inputs[k]);
+                    }
                 }
 
                 long itemIndex = list->InsertItem(i, name);
-                list->SetItem(itemIndex, 1, binding);
+                list->SetItem(itemIndex, 1, bindingStr);
             }
         };
 
@@ -106,12 +130,14 @@ namespace Silver::Presenters {
         deselectOtherList(view_->dpadList());
         deselectOtherList(view_->actionList());
         view_->inputWidget()->setSelectedButton(std::nullopt);
-        view_->inputInstructionLabel()->SetLabel("Select a button from the list or image to change its binding.");
+        view_->inputInstructionLabel()->SetLabel("Select a button from the list or image to change its Input.");
+
+        // Ensure recording is stopped
+        appModel_.inputManager->stopRecording();
     }
 
     void SettingsPresenter::onListLeftDown(wxMouseEvent &event) {
-        std::cout << "List Left Down Event\n";
-        wxListCtrl *list = wxDynamicCast(event.GetEventObject(), wxListCtrl);
+        auto *list = dynamic_cast<wxListCtrl *>(event.GetEventObject());
         if(!list) {
             return;
         }
@@ -119,28 +145,40 @@ namespace Silver::Presenters {
         int  flags;
         long index = list->HitTest(event.GetPosition(), flags);
 
-        if(index != wxNOT_FOUND) {
-            if(list->GetItemState(index, wxLIST_STATE_SELECTED) & wxLIST_STATE_SELECTED) {
-                clearSelection();
-                return;
-            } else if(list == view_->dpadList()) {
-                Models::EmulatorButton btn = dpadButtons_[index];
-                selectButtonInList(btn);
-            } else if(list == view_->actionList()) {
-                Models::EmulatorButton btn = actionButtons_[index];
-                selectButtonInList(btn);
-            }
+        if(index != wxNOT_FOUND && (list->GetItemState(index, wxLIST_STATE_SELECTED) & wxLIST_STATE_SELECTED)) {
+            // Clicked on already selected item -> Deselect
+            clearSelection();
+            return;
         }
-
         event.Skip();
     }
 
-    void SettingsPresenter::onDpadListSelected(wxListEvent &event) { std::cout << "D-Pad List Selected Event\n"; }
+    void SettingsPresenter::onDpadListSelected(wxListEvent &event) {
+        deselectOtherList(view_->actionList());
 
-    void SettingsPresenter::onActionListSelected(wxListEvent &event) { std::cout << "Action List Selected Event\n"; }
+        long index = event.GetIndex();
+        if(index >= 0 && index < (long)dpadButtons_.size()) {
+            Input::Button btn = dpadButtons_[index];
 
-    void SettingsPresenter::onInputWidgetClick(Models::EmulatorButton button) {
-        std::cout << "Input Widget Click Event\n";
+            // Start recording
+            appModel_.inputManager->startRecording(btn);
+        }
+    }
+
+    void SettingsPresenter::onActionListSelected(wxListEvent &event) {
+        deselectOtherList(view_->dpadList());
+
+        long index = event.GetIndex();
+        if(index >= 0 && index < (long)actionButtons_.size()) {
+            Input::Button btn = actionButtons_[index];
+
+            // Start recording
+            appModel_.inputManager->startRecording(btn);
+        }
+    }
+
+    void SettingsPresenter::onInputWidgetClick(Input::Button button) {
+        // std::cout << "Input Widget Click Event\n";
         auto current = view_->inputWidget()->getSelectedButton();
         if(current.has_value() && current.value() == button) {
             clearSelection();
@@ -149,12 +187,13 @@ namespace Silver::Presenters {
         }
     }
 
-    void SettingsPresenter::selectButtonInList(Models::EmulatorButton button) {
-        auto findAndSelect = [&](wxListCtrl *list, const std::vector<Models::EmulatorButton> &buttons) -> bool {
+    void SettingsPresenter::selectButtonInList(Input::Button button) {
+        auto findAndSelect = [&](wxListCtrl *list, const std::vector<Input::Button> &buttons) -> bool {
             for(size_t i = 0; i < buttons.size(); ++i) {
                 if(buttons[i] == button) {
                     list->SetItemState(i, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
                     list->EnsureVisible(i);
+                    list->SetFocus();
                     return true;
                 }
             }
@@ -164,47 +203,13 @@ namespace Silver::Presenters {
         if(findAndSelect(view_->dpadList(), dpadButtons_)) {
             // Found in DPad, deselect Action
             deselectOtherList(view_->actionList());
-            view_->inputWidget()->setSelectedButton(button);
-            view_->inputInstructionLabel()->SetLabel(
-                    "Press a key to bind to "
-                    + view_->dpadList()->GetItemText(
-                            view_->dpadList()->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED))
-                    + ".");
         } else if(findAndSelect(view_->actionList(), actionButtons_)) {
             // Found in Action, deselect DPad
             deselectOtherList(view_->dpadList());
-            view_->inputWidget()->setSelectedButton(button);
-            view_->inputInstructionLabel()->SetLabel(
-                    "Press a key to bind to "
-                    + view_->actionList()->GetItemText(
-                            view_->actionList()->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED))
-                    + ".");
-        }
-    }
-
-    void SettingsPresenter::trySelectNextButtonInList() {
-
-        long idx = view_->dpadList()->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-        if(idx != wxNOT_FOUND) {
-            view_->dpadList()->SetItemState(idx, 0, wxLIST_STATE_SELECTED);
-            if(idx + 1 < static_cast<long>(dpadButtons_.size())) {
-                selectButtonInList(dpadButtons_[idx + 1]);
-            } else {
-                selectButtonInList(actionButtons_[0]);
-            }
-            return;
         }
 
-        idx = view_->actionList()->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-        if(idx != wxNOT_FOUND) {
-            view_->actionList()->SetItemState(idx, 0, wxLIST_STATE_SELECTED);
-            if(idx + 1 < static_cast<long>(actionButtons_.size())) {
-                selectButtonInList(actionButtons_[idx + 1]);
-            } else {
-                clearSelection();
-            }
-            return;
-        }
+        // selectButtonInList implies starting recording for that button
+        appModel_.inputManager->startRecording(button);
     }
 
     void SettingsPresenter::onNoopKey(wxKeyEvent &event) {
@@ -212,113 +217,52 @@ namespace Silver::Presenters {
         // and prevent the list control from processing it.
     }
 
+    void SettingsPresenter::updateInputWidgetState() {
+        std::vector<Input::Button> allBtns = dpadButtons_;
+        allBtns.insert(allBtns.end(), actionButtons_.begin(), actionButtons_.end());
+
+        for(auto btn : allBtns) {
+            bool pressed = appModel_.inputManager->isButtonPressed(btn);
+            view_->inputWidget()->setButtonPressed(btn, pressed);
+        }
+    }
+
     void SettingsPresenter::onSettingsKeyDown(wxKeyEvent &event) {
-        if(event.GetKeyCode() == WXK_TAB) {
-            // Allow tab to work for navigation
+        if(!view_->isInputTabActive()) {
             event.Skip();
             return;
         }
 
-        // if input tab is not focused
-        if(!view_->isInputTabFocused()) {
-            event.Skip();
-            return;
-        }
-
-        auto inEditMode = view_->inputWidget()->getSelectedButton().has_value();
-
-        if(inEditMode) {
+        if(appModel_.inputManager->isRecording()) {
             if(event.GetKeyCode() == WXK_ESCAPE) {
+                // Cancel recording
                 clearSelection();
-            } else {
-                updateBinding(view_->inputWidget()->getSelectedButton().value(), event.GetKeyCode());
-            }
-
-            return;
-        }
-
-        auto isEnter = (event.GetKeyCode() == WXK_RETURN) || (event.GetKeyCode() == WXK_NUMPAD_ENTER);
-        long idx     = wxNOT_FOUND;
-
-        idx          = view_->dpadList()->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-        if(view_->dpadList()->HasFocus() && isEnter && idx != wxNOT_FOUND) {
-            Models::EmulatorButton btn = dpadButtons_[idx];
-            selectButtonInList(btn);
-            return;
-        }
-
-        idx = view_->actionList()->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-        if(view_->actionList()->HasFocus() && isEnter && idx != wxNOT_FOUND) {
-            Models::EmulatorButton btn = actionButtons_[idx];
-            selectButtonInList(btn);
-            return;
-        }
-
-        int keyCode = event.GetKeyCode();
-        for(const auto &[btn, mappings] : appModel_.settings.button_mappings) {
-            for(const auto &mapping : mappings) {
-                if(mapping.device_type == Models::DeviceType::Keyboard && mapping.input_code == (uint32_t)keyCode) {
-                    view_->inputWidget()->setButtonPressed(btn, true);
-                }
+                return;
+            } else if(event.GetKeyCode() == WXK_DELETE) {
+                // Unbind current button
+                appModel_.inputManager->eraseRecordingButton();
+                return;
             }
         }
+
+        auto input   = fromWxKeyEvent(event);
+        auto updated = appModel_.inputManager->sendInput(input, true);
+        updateInputWidgetState();
+
         event.Skip();
     }
 
     void SettingsPresenter::onSettingsKeyUp(wxKeyEvent &event) {
-        if(view_->inputWidget()->getSelectedButton().has_value()) {
+        if(!view_->isInputTabActive()) {
             event.Skip();
             return;
         }
 
-        int keyCode = event.GetKeyCode();
-        for(const auto &[btn, mappings] : appModel_.settings.button_mappings) {
-            for(const auto &mapping : mappings) {
-                if(mapping.device_type == Models::DeviceType::Keyboard && mapping.input_code == (uint32_t)keyCode) {
-                    view_->inputWidget()->setButtonPressed(btn, false);
-                }
-            }
-        }
+        auto input = fromWxKeyEvent(event);
+        appModel_.inputManager->sendInput(input, false);
+        updateInputWidgetState();
+
         event.Skip();
-    }
-
-    void SettingsPresenter::updateBinding(Models::EmulatorButton btn, int keyCode) {
-        // Ignore navigation keys
-        if(keyCode == WXK_TAB || keyCode == WXK_ESCAPE) {
-            return;
-        }
-
-        // Update model
-        Models::InputMapping mapping;
-        mapping.device_type = Models::DeviceType::Keyboard;
-        mapping.input_code  = keyCode;
-
-        appModel_.settings.button_mappings[btn].clear();
-        appModel_.settings.button_mappings[btn].push_back(mapping);
-
-        // Update UI Text
-        wxString bindingStr = wxString::Format("%s", wxAcceleratorEntry(0, keyCode).ToString());
-
-        // Find which list to update
-        auto     updateList = [&](wxListCtrl *list, const std::vector<Models::EmulatorButton> &buttons) {
-            for(size_t i = 0; i < buttons.size(); ++i) {
-                if(buttons[i] == btn) {
-                    list->SetItem(i, 1, bindingStr);
-                    break;
-                }
-            }
-        };
-
-        updateList(view_->dpadList(), dpadButtons_);
-        updateList(view_->actionList(), actionButtons_);
-
-        if(view_->dpadList()->HasFocus()) {
-            view_->dpadList()->SetFocus();
-        } else if(view_->actionList()->HasFocus()) {
-            view_->actionList()->SetFocus();
-        }
-
-        trySelectNextButtonInList();
     }
 
     void SettingsPresenter::show() { view_->Show(true); }
@@ -346,26 +290,59 @@ namespace Silver::Presenters {
 
     void SettingsPresenter::onOkButtonClick(wxCommandEvent &event) {
         view_->saveToModel(appModel_.settings);
-        if(!appModel_.saveSettings()) {
-            wxLogWarning("Could not save settings to file");
-        }
 
-        // Populate tracker with new settings
-        appModel_.settings.populateTracker(appModel_.tracker);
+        // Sync tracker back to settings model for persistence
+        appModel_.settings.updateFromInputManager(appModel_.inputManager);
+
+        if(!appModel_.saveSettings()) {
+            LogWarn("SettingsPresenter") << "Could not save settings to file";
+        }
 
         view_->EndModal(wxID_OK);
     }
 
-    void SettingsPresenter::onCancelButtonClick(wxCommandEvent &event) { view_->EndModal(wxID_CANCEL); }
+    void SettingsPresenter::onCancelButtonClick(wxCommandEvent &event) {
+        // Revert tracker changes?
+        // Tracker was modified live. If we cancel, we should probably reload settings to tracker.
+        appModel_.settings.populateInputManager(appModel_.inputManager);
+        view_->EndModal(wxID_CANCEL);
+    }
 
     void SettingsPresenter::onApplyButtonClick(wxCommandEvent &event) {
         view_->saveToModel(appModel_.settings);
+
+        // Sync tracker back to settings model for persistence
+        appModel_.settings.updateFromInputManager(appModel_.inputManager);
+
         if(!appModel_.saveSettings()) {
             wxLogWarning("Could not save settings to file");
         }
+    }
 
-        // Populate tracker with new settings
-        appModel_.settings.populateTracker(appModel_.tracker);
+    void SettingsPresenter::onIdle(wxIdleEvent &event) {
+        // Ensure gamepads are updated even when modal dialog is open
+        if(appModel_.gamepadManager) {
+            appModel_.gamepadManager->updateGamepads(appModel_.inputManager);
+        }
+
+        if(view_->isInputTabActive()) {
+            updateInputWidgetState();
+        }
+
+        event.RequestMore();
+    }
+
+    void SettingsPresenter::onRecordingStatusChanged(Input::RecordingEvent event) {
+        refreshInputList();
+
+        if(event.type != Input::EventType::RecordingStopped) {
+            if(event.data.recordingStarted.button != Input::Button::None) {
+                // selectButtonInList calls startRecording, but InputManager::startRecording is idempotent
+                selectButtonInList(event.data.recordingStarted.button);
+            }
+        } else {
+            clearSelection();
+        }
     }
 
 } // namespace Silver::Presenters

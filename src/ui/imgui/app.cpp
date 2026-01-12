@@ -46,7 +46,7 @@ void Silver::Application::onInit(int argc, const char *argv[]) {
     Silver::getLogger().setLogLevel(program.get<std::string>("--log-level"));
 
     this->config         = std::make_shared<Config>();
-    this->binding        = std::make_shared<Binding::Tracker>();
+    this->binding        = std::make_shared<Binding::InputManager>();
     this->gamepadManager = std::make_shared<GamepadManager>();
 
     // config->BIOS.set_bios_enabled(!program.get<bool>("--emu-bios"));

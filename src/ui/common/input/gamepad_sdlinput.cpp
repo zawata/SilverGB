@@ -1,44 +1,45 @@
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_joystick.h>
 #include <cmath>
-#include <list>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "util/log.hpp"
 
-#include "binding.hpp"
 #include "gamepad.hpp"
+#include "manager.hpp"
 
-Silver::Binding::HatDirection convertSDLDirection(u8 sdlDirection) {
+Silver::Input::HatDirection convertSDLDirection(u8 sdlDirection) {
     switch(sdlDirection) {
-    case SDL_HAT_CENTERED:  return Silver::Binding::HatDirection::Center;
-    case SDL_HAT_UP:        return Silver::Binding::HatDirection::North;
-    case SDL_HAT_RIGHT:     return Silver::Binding::HatDirection::East;
-    case SDL_HAT_DOWN:      return Silver::Binding::HatDirection::South;
-    case SDL_HAT_LEFT:      return Silver::Binding::HatDirection::West;
-    case SDL_HAT_RIGHTUP:   return Silver::Binding::HatDirection::NorthEast;
-    case SDL_HAT_RIGHTDOWN: return Silver::Binding::HatDirection::SouthEast;
-    case SDL_HAT_LEFTUP:    return Silver::Binding::HatDirection::NorthWest;
-    case SDL_HAT_LEFTDOWN:  return Silver::Binding::HatDirection::SouthWest;
-    default:                return Silver::Binding::HatDirection::Invalid;
+    case SDL_HAT_CENTERED:  return Silver::Input::HatDirection::Center;
+    case SDL_HAT_UP:        return Silver::Input::HatDirection::North;
+    case SDL_HAT_RIGHT:     return Silver::Input::HatDirection::East;
+    case SDL_HAT_DOWN:      return Silver::Input::HatDirection::South;
+    case SDL_HAT_LEFT:      return Silver::Input::HatDirection::West;
+    case SDL_HAT_RIGHTUP:   return Silver::Input::HatDirection::NorthEast;
+    case SDL_HAT_RIGHTDOWN: return Silver::Input::HatDirection::SouthEast;
+    case SDL_HAT_LEFTUP:    return Silver::Input::HatDirection::NorthWest;
+    case SDL_HAT_LEFTDOWN:  return Silver::Input::HatDirection::SouthWest;
+    default:                return Silver::Input::HatDirection::Invalid;
     }
 }
 
-Silver::Binding::AxisDirection convertSDLAxisValue(s16 sdlValue) {
+Silver::Input::AxisDirection convertSDLAxisValue(s16 sdlValue) {
     // TODO: make configurable
-    const u16                      axisDeadZone = 13107_u16; // 40%
+    const u16                    axisDeadZone = 13107_u16; // 40%
 
-    Silver::Binding::AxisDirection dir;
-    u16                            absoluteValue = ::abs(sdlValue);
+    Silver::Input::AxisDirection dir;
+    u16                          absoluteValue = ::abs(sdlValue);
     if(absoluteValue > axisDeadZone) {
         if(sdlValue > 0) {
-            dir = Silver::Binding::AxisDirection::Positive;
+            dir = Silver::Input::AxisDirection::Positive;
         } else {
-            dir = Silver::Binding::AxisDirection::Negative;
+            dir = Silver::Input::AxisDirection::Negative;
         }
     } else {
-        dir = Silver::Binding::AxisDirection::Center;
+        dir = Silver::Input::AxisDirection::Center;
     }
 
     return dir;
@@ -69,24 +70,24 @@ struct SDLGamepad: virtual public Silver::Gamepad {
             return 0;
         }
 
-        return SDL_GetJoystickAxis(this->dev, idx);
+        return SDL_GetJoystickButton(this->dev, idx);
     };
 
     u8  getAxisCount() override { return SDL_GetNumJoystickAxes(this->dev); };
 
     s16 getAxis(int idx) override {
-        if(idx >= getHatCount()) {
+        if(idx >= getAxisCount()) {
             return 0;
         }
 
         return SDL_GetJoystickAxis(this->dev, idx);
     };
 
-    u8                            getHatCount() override { return SDL_GetNumJoystickHats(this->dev); };
+    u8                          getHatCount() override { return SDL_GetNumJoystickHats(this->dev); };
 
-    Silver::Binding::HatDirection getHat(int idx) override {
+    Silver::Input::HatDirection getHat(int idx) override {
         if(idx >= getHatCount()) {
-            return Silver::Binding::HatDirection::Invalid;
+            return Silver::Input::HatDirection::Invalid;
         }
 
         u8 direction = SDL_GetJoystickHat(this->dev, idx);
@@ -94,10 +95,10 @@ struct SDLGamepad: virtual public Silver::Gamepad {
     };
 
 private:
-    SDL_Joystick                              *dev;
-    std::vector<bool>                          buttonStates;
-    std::vector<Silver::Binding::HatDirection> hatStates;
-    std::vector<u16>                           axisStates;
+    SDL_Joystick                            *dev;
+    std::vector<bool>                        buttonStates;
+    std::vector<Silver::Input::HatDirection> hatStates;
+    std::vector<u16>                         axisStates;
 };
 
 Silver::GamepadManager::GamepadManager() {
@@ -110,8 +111,8 @@ Silver::GamepadManager::GamepadManager() {
     // different ways and the first one fails
     SDL_ClearError();
 
-    int numJoysticks = 0;
-    SDL_GetJoysticks(&numJoysticks);
+    int             numJoysticks = 0;
+    SDL_JoystickID *joystickIDs  = SDL_GetJoysticks(&numJoysticks);
 
     if(numJoysticks < 0) {
         LogError("GamepadManager/SDLInput") << "error getting num joysticks: " << SDL_GetError();
@@ -119,8 +120,10 @@ Silver::GamepadManager::GamepadManager() {
     }
 
     for(int i = 0; i < numJoysticks; i++) {
-        this->addDevice(i);
+        this->addDevice(joystickIDs[i]);
     }
+
+    SDL_free(joystickIDs);
 }
 
 Silver::GamepadManager::~GamepadManager() = default;
@@ -129,62 +132,97 @@ void Silver::GamepadManager::getAvailableGamepads(std::vector<std::shared_ptr<Si
     std::copy(this->devices.begin(), this->devices.end(), vec.begin());
 }
 
-void Silver::GamepadManager::updateGamepads(const std::shared_ptr<Silver::Binding::Tracker> &binding) {
-    SDL_Event event;
-    while(SDL_PollEvent(&event)) {
-        switch(event.type) {
-        case SDL_EVENT_JOYSTICK_AXIS_MOTION: {
-            Binding::AxisDirection direction = convertSDLAxisValue(event.jaxis.value);
+constexpr uint minEventType = SDL_EVENT_JOYSTICK_AXIS_MOTION;
+constexpr uint maxEventType = SDL_EVENT_JOYSTICK_REMOVED;
 
-            binding->sendInput(
-                    Silver::Binding::makeGamepadAxisInput(event.jaxis.which, event.jaxis.axis, direction),
-                    direction != Binding::AxisDirection::Center);
+void           Silver::GamepadManager::updateGamepads(const std::shared_ptr<Silver::Input::InputManager> &input) {
+    std::array<SDL_Event, 16> events {};
+    int                       numEvents = 0;
+
+    do {
+        SDL_PumpEvents();
+        numEvents = SDL_PeepEvents(
+                events.data(), static_cast<int>(events.size()), SDL_GETEVENT, minEventType, maxEventType);
+
+        if(numEvents < 0) {
+            LogError("GamepadManager/SDLInput") << "error peeping events: " << SDL_GetError();
+            return;
+        }
+
+        if(numEvents == 0) {
             break;
         }
 
-        case SDL_EVENT_JOYSTICK_HAT_MOTION: {
-            auto direction = convertSDLDirection(event.jhat.value);
-            if(direction == Binding::HatDirection::Invalid) {
-                break;
-            }
+        for(int i = 0; i < numEvents; i++) {
+            this->processEvent(&events[i], input);
+        }
+    } while(numEvents > 0);
+}
 
-            binding->sendInput(
-                    Silver::Binding::makeGamepadHatInput(event.jhat.which, event.jhat.hat, direction),
-                    direction != Binding::HatDirection::Center);
+void Silver::GamepadManager::processEvent(void *eventPtr, const std::shared_ptr<Input::InputManager> &input) {
+    auto *event = static_cast<SDL_Event *>(eventPtr);
+    switch(event->type) {
+    case SDL_EVENT_JOYSTICK_AXIS_MOTION: {
+        Input::AxisDirection direction = convertSDLAxisValue(event->jaxis.value);
+
+        input->sendInput(
+                Silver::Input::makeGamepadAxisInput(event->jaxis.which, event->jaxis.axis, direction),
+                direction != Input::AxisDirection::Center);
+        break;
+    }
+
+    case SDL_EVENT_JOYSTICK_HAT_MOTION: {
+        auto direction = convertSDLDirection(event->jhat.value);
+        if(direction == Input::HatDirection::Invalid) {
             break;
         }
 
-        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
-        case SDL_EVENT_JOYSTICK_BUTTON_UP:   {
-            binding->sendInput(
-                    Silver::Binding::makeGamepadButtonInput(event.jbutton.which, event.jbutton.button),
-                    event.jbutton.down);
-            break;
-        }
+        input->sendInput(
+                Silver::Input::makeGamepadHatInput(event->jhat.which, event->jhat.hat, direction),
+                direction != Input::HatDirection::Center);
+        break;
+    }
 
-        case SDL_EVENT_JOYSTICK_ADDED: this->addDevice(event.jdevice.which); break;
+    case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+    case SDL_EVENT_JOYSTICK_BUTTON_UP:   {
+        input->sendInput(
+                Silver::Input::makeGamepadButtonInput(event->jbutton.which, event->jbutton.button),
+                event->jbutton.down);
+        break;
+    }
 
-        case SDL_EVENT_JOYSTICK_REMOVED:
-            this->removeDevice(event.jdevice.which);
-            break;
+    case SDL_EVENT_JOYSTICK_ADDED: this->addDevice(event->jdevice.which); break;
 
-            // case SDL_JOYBALLMOTION:
-            // case SDL_JOYBATTERYUPDATED:
-        }
+    case SDL_EVENT_JOYSTICK_REMOVED:
+        this->removeDevice(event->jdevice.which);
+        break;
+
+        // case SDL_JOYBALLMOTION:
+        // case SDL_JOYBATTERYUPDATED:
     }
 }
 
-void Silver::GamepadManager::addDevice(Silver::Gamepad::UniqueId deviceIndex) {
-    SDL_Joystick *joy = SDL_OpenJoystick(deviceIndex);
+void Silver::GamepadManager::addDevice(Silver::Gamepad::UniqueId deviceId) {
+    SDL_Joystick *joy = SDL_OpenJoystick(deviceId);
     if(!joy) {
-        throw 1;
+        LogError("GamepadManager/SDLInput") << "Failed to open joystick " << deviceId << ": " << SDL_GetError();
+        return;
     }
+
+    LogInfo("GamepadManager/SDLInput") << "Added joystick: " << SDL_GetJoystickName(joy);
 
     this->devices.emplace_back(std::make_shared<SDLGamepad>(joy));
 }
 
 void Silver::GamepadManager::removeDevice(Silver::Gamepad::UniqueId uniqueId) {
-    std::erase_if(this->devices, [uniqueId](const std::shared_ptr<Silver::Gamepad> &gamepad) -> bool {
-        return gamepad->getUniqueId() == uniqueId;
-    });
+    auto removed_cnt
+            = std::erase_if(this->devices, [uniqueId](const std::shared_ptr<Silver::Gamepad> &gamepad) -> bool {
+                  return gamepad->getUniqueId() == uniqueId;
+              });
+
+    if(removed_cnt > 0) {
+        LogInfo("GamepadManager/SDLInput") << "Removed joystick: " << uniqueId;
+    } else {
+        LogWarn("GamepadManager/SDLInput") << "Tried to remove unknown joystick: " << uniqueId;
+    }
 }

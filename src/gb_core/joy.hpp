@@ -11,7 +11,7 @@ public:
     struct button_states_t {
         bool a, b, start, select, up, down, left, right;
         button_states_t() { a = b = start = select = up = down = left = right = false; }
-        operator std::string () const {
+        operator std::string() const {
             return std::string("a: ") + std::to_string(a) + ", b: " + std::to_string(b)
                  + ", start: " + std::to_string(start) + ", select: " + std::to_string(select)
                  + ", up: " + std::to_string(up) + ", down: " + std::to_string(down) + ", left: " + std::to_string(left)

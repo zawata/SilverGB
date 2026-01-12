@@ -141,7 +141,7 @@ void Silver::GamepadManager::getAvailableGamepads(std::vector<std::shared_ptr<Si
     std::copy(this->devices.begin(), this->devices.end(), vec.begin());
 }
 
-void Silver::GamepadManager::updateGamepads(const std::shared_ptr<Silver::Binding::Tracker>& binding) {
+void Silver::GamepadManager::updateGamepads(const std::shared_ptr<Silver::Binding::InputManager>& binding) {
     for (auto &dev : this->devices) {
 
     }

@@ -117,7 +117,7 @@ Silver_mainFrame::Silver_mainFrame(const wxString &title) :
     // 2 is the default scaling factor
     SetClientSize(wxSize(Silver::Core::native_width, Silver::Core::native_height) * 2);
     SetMinClientSize(wxSize(Silver::Core::native_width, Silver::Core::native_height));
-    \ 
+
     Centre(wxBOTH);
 }
 

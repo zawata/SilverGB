@@ -106,7 +106,7 @@ namespace Cartridge_Constants {
             }
         }
 
-        operator std::string () const {
+        operator std::string() const {
             std::string ret = std::to_string(code) + ": ";
             if(ROM) {
                 ret += "ROM+";

@@ -2,6 +2,8 @@
 
 #include <wx/event.h>
 
+#include "util/event_emitter.hpp"
+
 #include "models/app_model.hpp"
 #include "views/settings_view.hpp"
 
@@ -17,37 +19,41 @@ namespace Silver::Presenters {
         int  showModal();
 
     private:
-        void                                populateView();
-        void                                bindEvents();
-        void                                refreshInputList();
+        void                                  populateView();
+        void                                  bindEvents();
+        void                                  refreshInputList();
 
         // Event handlers
-        void                                onBiosButtonClick(wxCommandEvent &event);
-        void                                onOkButtonClick(wxCommandEvent &event);
-        void                                onCancelButtonClick(wxCommandEvent &event);
-        void                                onApplyButtonClick(wxCommandEvent &event);
+        void                                  onBiosButtonClick(wxCommandEvent &event);
+        void                                  onOkButtonClick(wxCommandEvent &event);
+        void                                  onCancelButtonClick(wxCommandEvent &event);
+        void                                  onApplyButtonClick(wxCommandEvent &event);
 
         // Input tab handlers
-        void                                onDpadListSelected(wxListEvent &event);
-        void                                onActionListSelected(wxListEvent &event);
-        void                                onInputWidgetClick(Models::EmulatorButton button);
-        void                                onListLeftDown(wxMouseEvent &event);
-        void                                onSettingsKeyDown(wxKeyEvent &event);
-        void                                onSettingsKeyUp(wxKeyEvent &event);
-        void                                onNoopKey(wxKeyEvent &event);
+        void                                  onDpadListSelected(wxListEvent &event);
+        void                                  onActionListSelected(wxListEvent &event);
+        void                                  onInputWidgetClick(Input::Button button);
+        void                                  onListLeftDown(wxMouseEvent &event);
+        void                                  onSettingsKeyDown(wxKeyEvent &event);
+        void                                  onSettingsKeyUp(wxKeyEvent &event);
+        void                                  onNoopKey(wxKeyEvent &event);
+        void                                  onIdle(wxIdleEvent &event);
 
-        void                                updateBinding(Models::EmulatorButton btn, int keyCode);
-        void                                deselectOtherList(wxListCtrl *list);
-        void                                selectButtonInList(Models::EmulatorButton btn);
-        void                                trySelectNextButtonInList();
-        void                                clearSelection();
+        void                                  onRecordingStatusChanged(Input::RecordingEvent event);
 
-        Models::AppModel                   &appModel_; // Reference to AppModel
-        Views::SettingsView                *view_;     // Owned by wxWidgets
+        void                                  updateInputWidgetState();
+        void                                  deselectOtherList(wxListCtrl *list);
+        void                                  selectButtonInList(Input::Button btn);
+        void                                  clearSelection();
+
+        Models::AppModel                     &appModel_; // Reference to AppModel
+        Views::SettingsView                  *view_;     // Owned by wxWidgets
+
+        Input::InputManager::ScopedCallbackId recordingCallback_;
 
         // Helper to map row index to EmulatorButton
-        std::vector<Models::EmulatorButton> dpadButtons_;
-        std::vector<Models::EmulatorButton> actionButtons_;
+        std::vector<Input::Button>            dpadButtons_;
+        std::vector<Input::Button>            actionButtons_;
     };
 
 } // namespace Silver::Presenters

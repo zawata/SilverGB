@@ -17,18 +17,18 @@ namespace Silver {
     using GBCore = Silver::Core;
 
     struct Application {
-        std::shared_ptr<Config>           config;
-        std::shared_ptr<GBCore>           core;
-        std::shared_ptr<AudioManager>     audio;
-        std::shared_ptr<Binding::Tracker> binding;
-        std::shared_ptr<GamepadManager>   gamepadManager;
-        std::shared_ptr<Silver::File>     rom_file, bootrom_file;
+        std::shared_ptr<Config>                config;
+        std::shared_ptr<GBCore>                core;
+        std::shared_ptr<AudioManager>          audio;
+        std::shared_ptr<Binding::InputManager> binding;
+        std::shared_ptr<GamepadManager>        gamepadManager;
+        std::shared_ptr<Silver::File>          rom_file, bootrom_file;
 
-        RecentFiles                       recent_files;
+        RecentFiles                            recent_files;
 
-        void                             *screen_texture_id;
-        void                             *debug_bg_texture_id;
-        void                             *vram_debug_texture_ids[6];
+        void                                  *screen_texture_id;
+        void                                  *debug_bg_texture_id;
+        void                                  *vram_debug_texture_ids[6];
 
         struct {
             struct {

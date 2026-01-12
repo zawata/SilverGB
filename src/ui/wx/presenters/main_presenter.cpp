@@ -37,6 +37,11 @@ namespace Silver::Presenters {
                 this,
                 Views::MainView::ID_VIEW_SCALE_1X,
                 Views::MainView::ID_VIEW_SCALE_4X);
+
+        view_->Bind(wxEVT_KEY_DOWN, &MainPresenter::onKeyDown, this);
+        view_->Bind(wxEVT_KEY_UP, &MainPresenter::onKeyUp, this);
+
+        view_->Bind(wxEVT_IDLE, &MainPresenter::onIdle, this);
     }
 
     void MainPresenter::updateView() {
@@ -168,6 +173,27 @@ namespace Silver::Presenters {
         model_->settings.display_scale = scale;
 
         // TODO: Apply scale to emulator view
+    }
+
+    void MainPresenter::onKeyDown(wxKeyEvent &event) {
+        auto input = Input::makeKeyboardInput(event.GetKeyCode());
+        model_->inputManager->sendInput(input, true);
+        event.Skip();
+    }
+
+    void MainPresenter::onKeyUp(wxKeyEvent &event) {
+        auto input = Input::makeKeyboardInput(event.GetKeyCode());
+        model_->inputManager->sendInput(input, false);
+        event.Skip();
+    }
+
+    void MainPresenter::onIdle(wxIdleEvent &event) {
+        if(model_->gamepadManager) {
+            model_->gamepadManager->updateGamepads(model_->inputManager);
+        }
+
+        // Request more idle events to keep processing inputs/emulation
+        event.RequestMore();
     }
 
 } // namespace Silver::Presenters

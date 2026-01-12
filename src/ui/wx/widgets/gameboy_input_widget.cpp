@@ -1,11 +1,28 @@
 #include "gameboy_input_widget.hpp"
 
 #include <memory>
+#include <utility>
 #include <wx/dcbuffer.h>
 #include <wx/graphics.h>
 
+namespace {
+    using Button                                 = Silver::Input::Button;
+    // Map internal index (0-7) to Input::Button
+    // Order MUST match the widget's internal logic: 0-3 DPad, 4-5 A/B, 6-7 Start/Select
+    constexpr std::array<Button, 8> BUTTON_ORDER = {
+        Button::Up, Button::Down, Button::Left, Button::Right, Button::A, Button::B, Button::Start, Button::Select};
+
+    int getButtonIndex(Button btn) {
+        for(size_t i = 0; i < BUTTON_ORDER.size(); ++i) {
+            if(BUTTON_ORDER[i] == btn) {
+                return static_cast<int>(i);
+            }
+        }
+        return -1;
+    }
+}
+
 namespace Silver::Widgets {
-    using Models::EmulatorButton;
 
     const wxColour GameBoyInputWidget::COLOR_PRESSED       = wxColour(255, 200, 0);
     const wxColour GameBoyInputWidget::COLOR_SELECTED      = wxColour(100, 150, 255);
@@ -68,33 +85,38 @@ namespace Silver::Widgets {
 
         wxMemoryDC                         dc;
         std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
-        auto                               setupBtn = [&](EmulatorButton btn, double x, double y, double angle) {
+        auto                               setupBtn = [&](Input::Button btn, double x, double y, double angle) {
+            int idx = getButtonIndex(btn);
+            if(idx < 0) {
+                return;
+            }
+
             wxGraphicsMatrix m = gc->CreateMatrix();
             m.Translate(x, y);
             m.Rotate(angle * M_PI / 180.0);
-            buttonLayouts_[(int)btn].transform = m;
+            buttonLayouts_[idx].transform = m;
         };
 
         // 1. D-Pad: 22% inset from left, vertically centered
         double dpadX = sz.x * 0.22;
         double dpadY = sz.y * 0.50;
-        setupBtn(EmulatorButton::Up, dpadX, dpadY, 0);
-        setupBtn(EmulatorButton::Right, dpadX, dpadY, 90);
-        setupBtn(EmulatorButton::Down, dpadX, dpadY, 180);
-        setupBtn(EmulatorButton::Left, dpadX, dpadY, 270);
+        setupBtn(Input::Button::Up, dpadX, dpadY, 0);
+        setupBtn(Input::Button::Right, dpadX, dpadY, 90);
+        setupBtn(Input::Button::Down, dpadX, dpadY, 180);
+        setupBtn(Input::Button::Left, dpadX, dpadY, 270);
 
         // 2. A/B Buttons: 22% inset from right, vertically aligned with D-Pad
         // A is higher/right, B is lower/left relative to their local group center
         double abCenterX = sz.x * (1.0 - 0.22);
         double abCenterY = dpadY;
-        setupBtn(EmulatorButton::B, abCenterX - 25, abCenterY + 15, -BUTTON_ROTATION);
-        setupBtn(EmulatorButton::A, abCenterX + 25, abCenterY - 15, -BUTTON_ROTATION);
+        setupBtn(Input::Button::B, abCenterX - 25, abCenterY + 15, -BUTTON_ROTATION);
+        setupBtn(Input::Button::A, abCenterX + 25, abCenterY - 15, -BUTTON_ROTATION);
 
         // 3. Start/Select: Horizontally centered, 30% from bottom
         double ssX = sz.x * 0.50;
         double ssY = sz.y * (1.0 - 0.30);
-        setupBtn(EmulatorButton::Select, ssX - 35, ssY, -BUTTON_ROTATION);
-        setupBtn(EmulatorButton::Start, ssX + 35, ssY, -BUTTON_ROTATION);
+        setupBtn(Input::Button::Select, ssX - 35, ssY, -BUTTON_ROTATION);
+        setupBtn(Input::Button::Start, ssX + 35, ssY, -BUTTON_ROTATION);
 
         Refresh();
     }
@@ -112,12 +134,12 @@ namespace Silver::Widgets {
         gc->SetFont(labelFont, COLOR_TEXT);
 
         for(int i = 0; i < 8; ++i) {
-            EmulatorButton btn = static_cast<EmulatorButton>(i);
+            Input::Button btn = BUTTON_ORDER[i];
 
-            wxColour       col = isButtonPressed(btn)  ? COLOR_PRESSED
-                               : isButtonSelected(btn) ? COLOR_SELECTED
-                               : isButtonHovered(btn)  ? COLOR_HOVERED
-                                                       : (i >= 4 && i <= 5 ? COLOR_ACTION_BUTTON : COLOR_DPAD);
+            wxColour      col = isButtonPressed(btn)  ? COLOR_PRESSED
+                              : isButtonSelected(btn) ? COLOR_SELECTED
+                              : isButtonHovered(btn)  ? COLOR_HOVERED
+                                                      : (i >= 4 && i <= 5 ? COLOR_ACTION_BUTTON : COLOR_DPAD);
 
             gc->PushState();
             gc->SetTransform(buttonLayouts_[i].transform);
@@ -138,7 +160,7 @@ namespace Silver::Widgets {
         }
     }
 
-    std::optional<EmulatorButton> GameBoyInputWidget::getButtonAt(const wxPoint &pos) const {
+    std::optional<Input::Button> GameBoyInputWidget::getButtonAt(const wxPoint &pos) const {
         // We need a context to perform matrix inversions
         wxMemoryDC                         dc;
         std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
@@ -161,7 +183,7 @@ namespace Silver::Widgets {
             }
 
             if(hit) {
-                return static_cast<EmulatorButton>(i);
+                return BUTTON_ORDER[i];
             }
         }
         return std::nullopt;
@@ -187,40 +209,49 @@ namespace Silver::Widgets {
         }
     }
 
-    bool GameBoyInputWidget::isButtonSelected(EmulatorButton btn) {
+    bool GameBoyInputWidget::isButtonSelected(Input::Button btn) {
         return selectedButton_.has_value() && selectedButton_.value() == btn;
     }
 
-    bool GameBoyInputWidget::isButtonHovered(EmulatorButton btn) {
+    bool GameBoyInputWidget::isButtonHovered(Input::Button btn) {
         return hoveredButton_.has_value() && hoveredButton_.value() == btn;
     }
 
-    bool GameBoyInputWidget::isButtonPressed(EmulatorButton btn) { return buttonPressed_[(size_t)btn]; }
+    bool GameBoyInputWidget::isButtonPressed(Input::Button btn) {
+        int idx = getButtonIndex(btn);
+        if(idx >= 0 && idx < 8) {
+            return buttonPressed_[idx];
+        }
+        return false;
+    }
 
-    void GameBoyInputWidget::setButtonCallback(ButtonCallback callback) { callback_ = callback; }
+    void GameBoyInputWidget::setButtonCallback(ButtonCallback callback) { callback_ = std::move(callback); }
 
-    void GameBoyInputWidget::setSelectedButton(std::optional<Models::EmulatorButton> button) {
+    void GameBoyInputWidget::setSelectedButton(std::optional<Input::Button> button) {
         selectedButton_ = button;
         Refresh();
     }
 
-    void GameBoyInputWidget::setButtonLabel(Models::EmulatorButton button, const wxString &label) {
-        if((size_t)button < buttonLabels_.size()) {
-            buttonLabels_[(size_t)button] = label;
+    void GameBoyInputWidget::setButtonLabel(Input::Button button, const wxString &label) {
+        int idx = getButtonIndex(button);
+        if(idx >= 0 && idx < 8) {
+            buttonLabels_[idx] = label;
             Refresh();
         }
     }
 
-    wxString GameBoyInputWidget::getButtonLabel(Models::EmulatorButton button) const {
-        if((size_t)button < buttonLabels_.size()) {
-            return buttonLabels_[(size_t)button];
+    wxString GameBoyInputWidget::getButtonLabel(Input::Button button) const {
+        int idx = getButtonIndex(button);
+        if(idx >= 0 && idx < 8) {
+            return buttonLabels_[idx];
         }
         return "";
     }
 
-    void GameBoyInputWidget::setButtonPressed(Models::EmulatorButton button, bool pressed) {
-        if((size_t)button < buttonPressed_.size()) {
-            buttonPressed_[(size_t)button] = pressed;
+    void GameBoyInputWidget::setButtonPressed(Input::Button button, bool pressed) {
+        int idx = getButtonIndex(button);
+        if(idx >= 0 && idx < 8) {
+            buttonPressed_[idx] = pressed;
             Refresh();
         }
     }

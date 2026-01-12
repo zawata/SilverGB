@@ -27,6 +27,8 @@ set(WIDGET_SOURCES
 # Utility sources
 set(UTIL_SOURCES
 	utils/rom_loader.cpp
+	../common/input/manager.cpp
+	../common/input/gamepad_sdlinput.cpp
 )
 
 # Combine all sources
@@ -46,13 +48,16 @@ set_target_properties(gb_main_wx
 
 set(wxWidgets_EXCLUDE_COMMON_LIBRARIES TRUE)
 find_package(wxWidgets REQUIRED core base gl)
+find_package(SDL3 CONFIG REQUIRED)
 
 target_include_directories(gb_main_wx
         PRIVATE "."
 		PRIVATE ${wxWidgets_INCLUDE_DIRS}
+		PRIVATE "../"
 		PRIVATE "../common")
 target_compile_definitions(gb_main_wx
-		PRIVATE ${wxWidgets_DEFINITIONS})
+		PRIVATE ${wxWidgets_DEFINITIONS}
+        PRIVATE USE_SDLINPUT)
 target_compile_options(gb_main_wx
 		PRIVATE ${wxWidgets_CXX_FLAGS})
 
@@ -63,6 +68,7 @@ target_link_libraries(gb_main_wx
 		util
         GL
 		${wxWidgets_LIBRARIES}
+        SDL3::SDL3
         nlohmann_json::nlohmann_json)
 
 if(WIN32)

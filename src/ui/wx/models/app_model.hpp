@@ -1,10 +1,9 @@
 #pragma once
 
-#include <memory>
-
 #include "emulator_model.hpp"
 #include "settings_model.hpp"
-#include "ui/common/binding.hpp"
+#include "ui/common/input/gamepad.hpp"
+#include "ui/common/input/manager.hpp"
 
 namespace Silver::Models {
 
@@ -16,13 +15,14 @@ namespace Silver::Models {
         ~AppModel() = default;
 
         // Sub-models (public for easy access)
-        EmulatorModel           emulator;
-        SettingsModel           settings;
-        Silver::Binding::Tracker tracker;
+        EmulatorModel                                emulator;
+        SettingsModel                                settings;
+        std::shared_ptr<Silver::Input::InputManager> inputManager;
+        std::shared_ptr<Silver::GamepadManager>      gamepadManager;
 
         // Settings persistence
-        bool          loadSettings();
-        bool          saveSettings() const;
+        bool                                         loadSettings();
+        bool                                         saveSettings() const;
 
     private:
         static std::string getConfigPath();

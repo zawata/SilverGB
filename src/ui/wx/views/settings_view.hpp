@@ -34,8 +34,7 @@ namespace Silver::Views {
         wxListCtrl                  *dpadList() { return dpadList_; }
         wxListCtrl                  *actionList() { return actionList_; }
         wxStaticText                *inputInstructionLabel() { return inputInstructionLabel_; }
-
-        bool                         isInputTabFocused();
+        [[nodiscard]] bool           isInputTabActive() const { return inputPanel_ && inputPanel_->IsShown(); }
 
     private:
         void                         createSystemTab(wxNotebook *notebook);
