@@ -4,11 +4,14 @@
 #include <wx/msgdlg.h>
 
 #include "settings_presenter.hpp"
+#include "utils/rom_loader.hpp"
 
 namespace Silver::Presenters {
 
     MainPresenter::MainPresenter() :
-        model_(std::make_unique<Models::AppModel>()), view_(new Views::MainView()) {
+        model_(std::make_unique<Models::AppModel>()),
+        view_(new Views::MainView()),
+        lastFrameTime_(std::chrono::steady_clock::now()) {
         model_->loadSettings();
 
         // Apply Audio Device from Settings
@@ -78,40 +81,32 @@ namespace Silver::Presenters {
     // ===== Event Handlers =====
 
     void MainPresenter::onMenuOpen(wxCommandEvent &event) {
-        // Generate test pattern (160x144 for Game Boy)
-        model_->emulator.generateTestPattern(160, 144);
+        wxFileDialog dialog(
+                view_,
+                "Open ROM",
+                "",
+                "",
+                "Game Boy ROMs (*.gb;*.gbc;*.gba)|*.gb;*.gbc;*.gba|All files (*.*)|*.*",
+                wxFD_OPEN | wxFD_FILE_MUST_EXIST);
 
-        // Simulate ROM loading
-        model_->settings.addRecentFile("/test/example.gb");
-
-        updateView();
-
-        /* TODO: Uncomment for actual ROM loading
-        wxFileDialog dialog(view_, "Open ROM", "", "",
-                           "Game Boy ROMs (*.gb;*.gbc;*.gba)|*.gb;*.gbc;*.gba|All files (*.*)|*.*",
-                           wxFD_OPEN | wxFD_FILE_MUST_EXIST);
-
-        if (dialog.ShowModal() == wxID_OK) {
+        if(dialog.ShowModal() == wxID_OK) {
             std::string path = dialog.GetPath().ToStdString();
             std::string error;
-            auto romData = utils::RomLoader::loadRomFile(path, &error);
+            auto        romData = Silver::utils::RomLoader::loadRomFile(path, &error);
 
-            if (romData.empty()) {
-                wxMessageBox("Failed to load ROM: " + error, "Error",
-                            wxOK | wxICON_ERROR, view_);
+            if(romData.empty()) {
+                wxMessageBox("Failed to load ROM: " + error, "Error", wxOK | wxICON_ERROR, view_);
                 return;
             }
 
-            if (!model_->emulator.loadRom(path, std::move(romData))) {
-                wxMessageBox("Failed to initialize emulator with ROM", "Error",
-                            wxOK | wxICON_ERROR, view_);
+            if(!model_->emulator.loadRom(path, std::move(romData))) {
+                wxMessageBox("Failed to initialize emulator with ROM", "Error", wxOK | wxICON_ERROR, view_);
                 return;
             }
 
             model_->settings.addRecentFile(path);
             updateView();
         }
-        */
     }
 
     void MainPresenter::onMenuExit(wxCommandEvent &event) {
@@ -204,13 +199,70 @@ namespace Silver::Presenters {
         event.Skip();
     }
 
-    void MainPresenter::onIdle(wxIdleEvent &event) {
+    static auto lastIdleTime = std::chrono::steady_clock::now();
+
+    void        MainPresenter::onIdle(wxIdleEvent &event) {
+        auto idleTimeStart = std::chrono::steady_clock::now();
+
+        if(idleTimeStart - lastIdleTime >= std::chrono::milliseconds(16)) {
+            LogWarn("MainPresenter")
+                    << "Idle handler took too long to start: "
+                    << std::chrono::duration_cast<std::chrono::milliseconds>(idleTimeStart - lastIdleTime).count()
+                    << " ms since last call";
+        }
+
+        lastIdleTime = idleTimeStart;
+
         if(model_->gamepadManager) {
             model_->gamepadManager->updateGamepads(model_->inputManager);
         }
 
-        // Request more idle events to keep processing inputs/emulation
-        event.RequestMore();
+        if(model_->emulator.isRunning() && !model_->emulator.isPaused()) {
+            auto now     = std::chrono::steady_clock::now();
+            auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - lastFrameTime_).count();
+
+            // Cap at ~60 FPS (16666 us)
+            if(elapsed >= 16666) {
+                // Accumulator loop: catch up if we fell behind, but limit to 5 frames to prevent spiral of death
+                int frames_simulated = 0;
+                while(elapsed >= 16666 && frames_simulated < 5) {
+                    model_->emulator.update();
+                    elapsed -= 16666;
+                    lastFrameTime_ += std::chrono::microseconds(16666);
+                    frames_simulated++;
+                }
+
+                // If we are still behind after 5 frames, just reset time to avoid running fast to catch up forever
+                if(elapsed >= 16666) {
+                    lastFrameTime_ = now;
+                }
+
+                const auto &frameBuffer = model_->emulator.frameBuffer();
+                if(!frameBuffer.empty()) {
+                    view_->updateEmulatorDisplay(frameBuffer.data(), frameBuffer.size());
+                }
+
+                // Update FPS in status bar (simple calc based on last frame duration, or could use moving average)
+                // For now, use the actual time elapsed between renders which is roughly correct
+                view_->setStatusFps(
+                        1000000.0f
+                        / (std::chrono::duration_cast<std::chrono::microseconds>(
+                                   now - (lastFrameTime_ - std::chrono::microseconds(16666 * frames_simulated)))
+                                   .count()
+                           / frames_simulated));
+            }
+            event.RequestMore();
+        } else {
+            // When not running, we still request more to keep gamepad updates responsive,
+            // but we could technically throttle this.
+            event.RequestMore();
+        }
+
+        auto idleTimeEnd = std::chrono::steady_clock::now();
+        auto idleDuration = std::chrono::duration_cast<std::chrono::milliseconds>(idleTimeEnd - idleTimeStart).count();
+        if(idleDuration > 16) {
+            LogWarn("MainPresenter") << "Idle handler took too long to process: " << idleDuration << " ms";
+        }
     }
 
 } // namespace Silver::Presenters

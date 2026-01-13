@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <memory>
 #include <wx/event.h>
 
@@ -46,6 +47,8 @@ namespace Silver::Presenters {
 
         std::unique_ptr<Models::AppModel> model_;
         Views::MainView                  *view_; // Owned by wxWidgets
+        
+        std::chrono::steady_clock::time_point lastFrameTime_;
     };
 
 } // namespace Silver::Presenters

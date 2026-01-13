@@ -1,8 +1,8 @@
 #pragma once
 
+#include "util/audio_engine.hpp"
 #include "util/file.hpp"
 #include "util/types/pixel.hpp"
-#include "util/types/ringbuffer.hpp"
 
 #include "cpu.hpp"
 #include "defs.hpp"
@@ -43,7 +43,7 @@ namespace Silver {
         bool                              is_frame_ready();
 
         void                              set_input_state(Joypad::button_states_t const &state);
-        void                              do_audio_callback(float *buff, int copy_cnt);
+        void                              do_audio_callback(std::vector<Audio::Frame<float>> &buf, size_t frame_count);
         const std::vector<Silver::Pixel> &getPixelBuffer();
 
         CPU::registers_t                  getRegistersFromCPU();
@@ -65,25 +65,22 @@ namespace Silver {
         bool               get_bp_active();
 
     private:
-        Memory              *mem;
-        Cartridge           *cart;
-        APU                 *apu;
-        PPU                 *ppu;
-        Joypad              *joy;
-        IO_Bus              *io;
-        CPU                 *cpu;
+        Memory                                           *mem;
+        Cartridge                                        *cart;
+        APU                                              *apu;
+        PPU                                              *ppu;
+        Joypad                                           *joy;
+        IO_Bus                                           *io;
+        CPU                                              *cpu;
 
-        gb_device_t          device;
+        gb_device_t                                       device;
 
-        static constexpr u32 audio_buffer_sz            = 2048;
-        using AudioBuffer                               = std::array<float, audio_buffer_sz>;
+        std::shared_ptr<Audio::AudioBufferManager<float>> audio_buffer_manager;
 
-        bool                                frame_ready = false;
-        jnk0le::Ringbuffer<AudioBuffer, 4> *audio_queue = nullptr;
-        std::vector<float>                  audio_vector;
+        bool                                              frame_ready = false;
 
-        u16                                 breakpoint = 0;
-        bool                                bp_active  = false;
+        u16                                               breakpoint  = 0;
+        bool                                              bp_active   = false;
     };
 
 } // namespace Silver

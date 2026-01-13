@@ -3,6 +3,7 @@
 #include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
+#include <vector>
 
 #include "gb_core/core.hpp"
 
@@ -17,35 +18,48 @@ static const SDL_AudioSpec desired = {
 
 // Context struct to hide SDL types from header
 struct SDLAudioManagerContext {
-    SDL_AudioDeviceID audio_device;
-    SDL_AudioStream  *audio_stream;
+    SDL_AudioDeviceID                        audio_device;
+    SDL_AudioStream                         *audio_stream;
+    std::shared_ptr<Silver::Core>            core;
+    std::vector<Silver::Audio::Frame<float>> audio_frame_buffer;
+    std::vector<float>                       internal_buffer;
 };
 
-// Global stream buffer for callback
-static std::vector<u8> stream_buf;
-
 // Callback function
-extern "C" void        _audio_callback(void *userdata, SDL_AudioStream *stream, int additional, int total) {
-    auto core = static_cast<Silver::Core *>(userdata);
-    if(!core) {
+extern "C" void _audio_callback(void *userdata, SDL_AudioStream *stream, int additional, int total_requested_bytes) {
+    auto context = static_cast<SDLAudioManagerContext *>(userdata);
+    if(!context || !context->core) {
         return;
     }
 
-    if(stream_buf.size() < (size_t)(additional * 4)) {
-        stream_buf.resize(additional * 4);
+    auto required_samples = (additional / CHANNEL_CNT) / sizeof(float);
+
+    if(context->audio_frame_buffer.size() < required_samples) {
+        context->internal_buffer.resize(required_samples);
     }
 
-    // Core generates audio into float buffer
-    // 'additional' is number of bytes requested? No, SDL3 callback semantic:
-    // "additional" is approximately how many more bytes of data are needed.
+    context->audio_frame_buffer.clear();
+    context->core->do_audio_callback(context->audio_frame_buffer, required_samples);
 
-    // Core::do_audio_callback takes (float *buff, int copy_cnt) where copy_cnt is number of samples (floats)
-    // additional is bytes.
-    int samples_needed = additional / sizeof(float);
+    if(context->audio_frame_buffer.size() != required_samples) {
+        LogWarn("AudioManager") << "Core provided unexpected number of audio samples ("
+                                << context->audio_frame_buffer.size() << ") than requested (" << required_samples
+                                << ").";
+        return;
+    }
 
-    core->do_audio_callback((float *)stream_buf.data(), samples_needed);
+    context->internal_buffer.clear();
+    for(auto &frame : context->audio_frame_buffer) {
+        context->internal_buffer.push_back(frame.left);
+        context->internal_buffer.push_back(frame.right);
+    }
 
-    auto succeeded = SDL_PutAudioStreamData(stream, stream_buf.data(), additional);
+    if(context->internal_buffer.size() != (size_t)(additional / sizeof(float))) {
+        LogError("AudioManager") << "Internal audio buffer size mismatch: " << context->internal_buffer.size()
+                                 << " != " << (additional / sizeof(float));
+    }
+
+    auto succeeded = SDL_PutAudioStreamData(stream, context->internal_buffer.data(), additional);
     if(!succeeded) {
         LogError("AudioManager") << "PutAudioStreamData failed: " << SDL_GetError();
     }
@@ -57,7 +71,7 @@ Silver::AudioManager::AudioManager() :
         LogError("AudioManager/SDLAudio") << "Failed to init SDL Audio: " << SDL_GetError();
     }
 
-    auto context          = new SDLAudioManagerContext {0, nullptr};
+    auto context          = new SDLAudioManagerContext {0, nullptr, nullptr, {}};
 
     context->audio_stream = SDL_CreateAudioStream(&desired, &desired);
     if(context->audio_stream == nullptr) {
@@ -81,15 +95,21 @@ Silver::AudioManager::~AudioManager() {
         }
         delete context;
     }
-    // SDL_QuitSubSystem(SDL_INIT_AUDIO); // Optional, usually handled by main quit
 }
 
-void Silver::AudioManager::set_core(std::shared_ptr<Silver::Core> core) {
+void Silver::AudioManager::set_core(std::shared_ptr<Silver::Core> const &core) {
+    if(this->core) {
+        LogWarn("AudioManager/SDLAudio") << "AudioManager core is being replaced!";
+    }
+
     this->core   = core;
     auto context = static_cast<SDLAudioManagerContext *>(this->audio_dev);
 
-    if(context && context->audio_stream && core) {
-        SDL_SetAudioStreamGetCallback(context->audio_stream, _audio_callback, static_cast<void *>(core.get()));
+    if(context) {
+        context->core = core;
+        if(context->audio_stream && core) {
+            SDL_SetAudioStreamGetCallback(context->audio_stream, _audio_callback, context);
+        }
     }
 }
 
@@ -168,9 +188,3 @@ void Silver::AudioManager::set_volume(float volume) {
         SDL_SetAudioStreamGain(context->audio_stream, volume);
     }
 }
-
-// Unused methods required by interface/linker if declared in header but not implemented?
-
-void Silver::AudioManager::create_stream(std::optional<Silver::AudioDevice> const &device) { set_audio_device(device); }
-
-void Silver::AudioManager::close_stream() { stop_audio(); }

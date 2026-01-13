@@ -1,5 +1,6 @@
 #include "emulator_model.hpp"
 
+#include <cstring>
 #include <filesystem>
 
 #include "gb_core/core.hpp"
@@ -122,29 +123,23 @@ namespace Silver::Models {
         }
     }
 
-    void EmulatorModel::generateTestPattern(uint32_t width, uint32_t height) {
-        frame_buffer_.resize(width * height * 4, 0);
+    void EmulatorModel::update() {
+        if(!running_ || paused_ || !core_) {
+            return;
+        }
 
-        // Create checkerboard pattern (8x8 squares)
-        for(uint32_t y = 0; y < height; ++y) {
-            for(uint32_t x = 0; x < width; ++x) {
-                size_t offset = (y * width + x) * 4;
+        // Run one frame
+        core_->tick_frame();
+        frame_count_++;
 
-                // Checkerboard pattern
-                if((x / 8 + y / 8) % 2 == 0) {
-                    // White square
-                    frame_buffer_[offset]     = 255; // R
-                    frame_buffer_[offset + 1] = 255; // G
-                    frame_buffer_[offset + 2] = 255; // B
-                    frame_buffer_[offset + 3] = 255; // A
-                } else {
-                    // Gray square
-                    frame_buffer_[offset]     = 128; // R
-                    frame_buffer_[offset + 1] = 128; // G
-                    frame_buffer_[offset + 2] = 128; // B
-                    frame_buffer_[offset + 3] = 255; // A
-                }
+        // Update buffer
+        const auto &pixels = core_->getPixelBuffer();
+        if(!pixels.empty()) {
+            size_t bytes = pixels.size() * sizeof(Silver::Pixel);
+            if(frame_buffer_.size() != bytes) {
+                frame_buffer_.resize(bytes);
             }
+            std::memcpy(frame_buffer_.data(), pixels.data(), bytes);
         }
     }
 

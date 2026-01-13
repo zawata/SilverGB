@@ -40,9 +40,11 @@ namespace Silver::Models {
         float                         fps() const { return fps_; }
         const char                   *stateText() const;
 
+        // Main loop
+        void                          update();
+
         // Graphics data access
         const std::vector<uint8_t>   &frameBuffer() const { return frame_buffer_; }
-        void                          generateTestPattern(uint32_t width, uint32_t height);
 
         // Sub-systems
         std::shared_ptr<AudioManager> audioManager() const { return audio_manager_; }

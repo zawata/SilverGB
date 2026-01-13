@@ -1,10 +1,10 @@
 #include "core.hpp"
 
-#include <algorithm>
 #include <array>
 #include <chrono>
 #include <vector>
 
+#include "util/audio_engine.hpp"
 #include "util/bit.hpp"
 #include "util/log.hpp"
 #include "util/types/pixel.hpp"
@@ -20,12 +20,7 @@ namespace Silver {
             const std::shared_ptr<Silver::File> &rom, const std::optional<std::shared_ptr<Silver::File>> &bootrom,
             gb_device_t device) :
         device(device) {
-        // the Audio buffering system is threaded because it's simpler
-        // luckily we have a single audio producer(main thread) and a single consumer(audio thread)
-        // so we use an SPSC queue to buffer entire audio buffers at a time
-        audio_queue  = new Ringbuffer<std::array<float, 2048>, 4>();
-        audio_vector = std::vector<float>();
-        audio_vector.reserve(2048);
+        audio_buffer_manager = std::make_shared<Audio::AudioBufferManager<float>>(2048);
 
         LogInfo("Core") << "Starting Core with CPU: " << cpu_names[device];
 
@@ -70,7 +65,6 @@ namespace Silver {
         delete apu;
         delete mem;
         delete cart;
-        delete audio_queue;
     }
 
     /**
@@ -95,8 +89,10 @@ namespace Silver {
     }
 
     void Core::tick_frame() {
-        u8   tick_cntr = 0;
-        bool instr_completed;
+
+        u32   tick_cntr        = 0;
+        float audio_tick_accum = 0.0f;
+        bool  instr_completed;
 
         do {
             instr_completed = cpu->tick();
@@ -108,23 +104,12 @@ namespace Silver {
                 throw breakpoint_exception();
             }
 
-            // TODO: this should be dynamic. probably adjusting the live sampling rate to keep the buffer from over or
-            // underflowing.
-            //  90 tends to underflow every couple frames, while 85 keeps buffer sizes at 2-3x higher than the callback
-            //  copy size. the ideal rate right now seems to be 87, it will underflow every couple seconds
-            if(tick_cntr++ == 87) {
+            if(tick_cntr++ >= audio_tick_accum) {
                 float left, right;
                 apu->sample(&left, &right);
-                audio_vector.push_back(left);
-                tick_cntr = 0;
-            }
+                audio_buffer_manager->writeOne({left, right});
 
-            if(audio_vector.size() == audio_buffer_sz) {
-                AudioBuffer buf;
-                std::copy(audio_vector.begin(), audio_vector.end(), buf.begin());
-                audio_vector.clear();
-
-                audio_queue->insert(buf);
+                audio_tick_accum += 87.381f; // 4194304 MHz / 48000 Hz
             }
         } while(!this->frame_ready);
     }
@@ -162,20 +147,17 @@ namespace Silver {
      */
     void Core::set_input_state(Joypad::button_states_t const &state) { joy->set_input_state(state); }
 
-    void Core::do_audio_callback(float *buff, int copy_cnt) {
-        if(audio_queue->isEmpty()) {
-            LogWarn("Core") << "audio buffer underflow";
-            memset(buff, 0, copy_cnt * 4);
-        } else {
-            // TODO: don't want to do 2 copies of this data
-            AudioBuffer audio_buffer;
-            audio_queue->remove(audio_buffer);
+    void Core::do_audio_callback(std::vector<Audio::Frame<float>> &buf, size_t frame_count) {
+        if(audio_buffer_manager->getBufferSize() != frame_count) {
+            LogWarn("Core") << "Updating Audio Buffer Size " << audio_buffer_manager->getBufferSize() << " -> "
+                            << frame_count;
+            audio_buffer_manager->setBufferSize(frame_count);
 
-            assert(copy_cnt == audio_buffer.size());
-
-            int type_sz = sizeof(decltype(audio_buffer)::value_type);
-            memcpy(buff, audio_buffer.data(), audio_buffer.size() * type_sz);
+            // updating the buffer size reinitializes the internal buffers, so we can't return audio this call
+            return;
         }
+
+        audio_buffer_manager->read(buf);
     }
 
     const std::vector<Silver::Pixel> &Core::getPixelBuffer() { return this->ppu->getPixelBuffer(); }
