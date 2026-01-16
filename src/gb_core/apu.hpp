@@ -6,11 +6,10 @@
 
 #define WAVRAM_LEN 16
 enum ChannelId {
-    CHANNEL_1    = 0,
-    CHANNEL_2    = 1,
-    CHANNEL_3    = 2,
-    CHANNEL_4    = 3,
-    ALL_CHANNELS = 4,
+    CHANNEL_1 = 0,
+    CHANNEL_2 = 1,
+    CHANNEL_3 = 2,
+    CHANNEL_4 = 3,
 };
 
 struct APUChannel {

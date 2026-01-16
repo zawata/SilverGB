@@ -62,22 +62,44 @@ APU::~APU() { }
 bool tick_print_enabled = false;
 
 void APU::tick() {
+    // 512 Hz
     if(!(tick_counter % 8192)) {
+        bool clock_length_counter = false;
+        bool clock_sweep          = false;
+        bool clock_vol_env        = false;
+
         switch(frame_sequence_cntr) {
-        case 0: length_counter_clock(ALL_CHANNELS); break;
+        case 0: clock_length_counter = true; break;
         case 1: break;
         case 2:
-            length_counter_clock(ALL_CHANNELS);
-            freq_sweep_clock();
+            clock_length_counter = true;
+            clock_sweep          = true;
             break;
         case 3: break;
-        case 4: length_counter_clock(ALL_CHANNELS); break;
+        case 4: clock_length_counter = true; break;
         case 5: break;
         case 6:
-            length_counter_clock(ALL_CHANNELS);
-            freq_sweep_clock();
+            clock_length_counter = true;
+            clock_sweep          = true;
             break;
-        case 7: vol_env_clock(ALL_CHANNELS); break;
+        case 7: clock_vol_env = true; break;
+        }
+
+        if(clock_length_counter) {
+            length_counter_clock(CHANNEL_1);
+            length_counter_clock(CHANNEL_2);
+            length_counter_clock(CHANNEL_3);
+            length_counter_clock(CHANNEL_4);
+        }
+
+        if(clock_sweep) {
+            freq_sweep_clock();
+        }
+
+        if(clock_vol_env) {
+            vol_env_clock(CHANNEL_1);
+            vol_env_clock(CHANNEL_2);
+            vol_env_clock(CHANNEL_4);
         }
 
         frame_sequence_cntr++;
@@ -217,12 +239,6 @@ void APU::timer_clock(ChannelId chan) {
 
 void APU::length_counter_clock(ChannelId chan) {
     switch(chan) {
-    case ALL_CHANNELS:
-        length_counter_clock(CHANNEL_1);
-        length_counter_clock(CHANNEL_2);
-        length_counter_clock(CHANNEL_3);
-        length_counter_clock(CHANNEL_4);
-        break;
     case CHANNEL_1:
         if(channel_1.length_counter && channel_1.enabled) {
             channel_1.length_counter--;
@@ -272,12 +288,6 @@ void APU::vol_env_clock(ChannelId chan) {
     }
 
     if(chan == CHANNEL_4) {
-        channel_4.clock_volume_envelope();
-    }
-
-    if(chan == ALL_CHANNELS) {
-        channel_1.clock_volume_envelope();
-        channel_2.clock_volume_envelope();
         channel_4.clock_volume_envelope();
     }
 }
