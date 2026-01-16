@@ -1,42 +1,51 @@
 #pragma once
 
 #include "util/bit.hpp"
+#include "util/log.hpp"
 #include "util/types/primitives.hpp"
 
-#include "defs.hpp"
-
 #define WAVRAM_LEN 16
-
-#define protected_constructor(classname) \
-protected: \
-    classname() {}; \
-\
-public:
-
-struct _generic_channel {
-    protected_constructor(_generic_channel)
-
-            bool enabled;
-    s8 volume;
+enum ChannelId {
+    CHANNEL_1    = 0,
+    CHANNEL_2    = 1,
+    CHANNEL_3    = 2,
+    CHANNEL_4    = 3,
+    ALL_CHANNELS = 4,
 };
 
-struct _volume_envelope: public _generic_channel {
-    protected_constructor(_volume_envelope)
+struct APUChannel {
+    ChannelId channel_id;
 
-            void clock_volume_envelope() {
+    explicit APUChannel(ChannelId channel_id) :
+        channel_id(channel_id) { }
+
+    bool enabled;
+    bool wav_out;
+
+    // volume envelope (1, 2, 4)
+    u8   volume;
+    bool env_enabled;
+    u8   period_len;
+    u8   period_counter;
+    bool increment;
+
+    void clock_volume_envelope() {
+        DebugCheck(channel_id != ChannelId::CHANNEL_3) << "Volume envelope not supported on channel 3";
+
         if(this->env_enabled) {
             if(this->period_counter == 0) {
+                this->period_counter = this->period_len;
                 if(this->increment) {
-                    if(this->volume == 0xF) {
-                        this->env_enabled = false;
-                    } else {
+                    if(this->volume < 0xF) {
                         this->volume++;
+                    } else {
+                        this->env_enabled = false;
                     }
                 } else {
-                    if(this->volume == 0) {
-                        this->env_enabled = false;
-                    } else {
+                    if(this->volume > 0) {
                         this->volume--;
+                    } else {
+                        this->env_enabled = false;
                     }
                 }
             } else {
@@ -45,42 +54,18 @@ struct _volume_envelope: public _generic_channel {
         }
     }
 
-    bool env_enabled;
-    u8   period_counter;
-    bool increment;
-};
+    // programmable timer (1, 2, 3)
+    u16  timer;
 
-struct _programmable_timer {
-    protected_constructor(_programmable_timer)
-
-            u16 timer;
-};
-
-struct _configurable_timer {
-    protected_constructor(_configurable_timer)
-
-            u32 cfg_counter;
+    // configureable timer (4)
+    u32 cfg_counter;
     u32 shift_clock_cntr;
-};
 
-struct _length_counter {
-    protected_constructor(_length_counter)
+    // length counter (1, 2, 3, 4)
+    int length_counter;
 
-            int length_counter;
-};
-
-struct _duty_cycle_generator {
-    protected_constructor(_duty_cycle_generator)
-
-            u8 duty_counter;
-    bool wav_out;
-};
-
-struct _prn_generator {
-    protected_constructor(_prn_generator)
-
-            u16 LFSR_REG;
-    bool wav_out;
+    // duty cycle generator (1, 2)
+    u8  duty_counter;
 };
 
 class IO_Bus;
@@ -106,7 +91,9 @@ private:
     u32 tick_counter        = 0;
     u16 frame_sequence_cntr = 0;
 
-    struct: public _volume_envelope, public _programmable_timer, public _length_counter, public _duty_cycle_generator {
+    struct Channel1: public APUChannel {
+        Channel1() :
+            APUChannel(ChannelId::CHANNEL_1) { }
     } channel_1;
 
 #define reg(X) (registers.X)
@@ -129,7 +116,9 @@ private:
     /**
      * Channel 2
      **/
-    struct: public _volume_envelope, public _programmable_timer, public _length_counter, public _duty_cycle_generator {
+    struct Channel2: public APUChannel {
+        Channel2() :
+            APUChannel(ChannelId::CHANNEL_2) { }
     } channel_2;
 
 #define reg(X) (registers.X)
@@ -148,7 +137,11 @@ private:
     /**
      * Channel 3
      **/
-    struct: public _generic_channel, public _programmable_timer, public _length_counter {
+    struct Channel3: public APUChannel {
+        Channel3() :
+            APUChannel(ChannelId::CHANNEL_3) { }
+
+        // wave pattern generator (3)
         u8 wave_pos;
     } channel_3;
 
@@ -167,11 +160,12 @@ private:
     /**
      * channel 4
      **/
-    struct _channel_4:
-        public _volume_envelope,
-        public _configurable_timer,
-        public _length_counter,
-        public _prn_generator {
+    struct Channel4: public APUChannel {
+        Channel4() :
+            APUChannel(ChannelId::CHANNEL_4) { }
+
+        // prn generator (4)
+        u16 LFSR_REG;
     } channel_4;
 
 #define reg(X) (registers.X)
@@ -242,10 +236,10 @@ private:
         return t[i & 0x7];
     }
 
-    void timer_clock(u8 chan);
-    void length_counter_clock(u8 chan);
+    void timer_clock(ChannelId chan);
+    void length_counter_clock(ChannelId chan);
     void freq_sweep_clock();
     void freq_sweep_reset();
-    void vol_env_clock(u8 chan);
-    void trigger(u8 chan);
+    void vol_env_clock(ChannelId chan);
+    void trigger(ChannelId chan);
 };

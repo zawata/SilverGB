@@ -1,23 +1,10 @@
 #include "apu.hpp"
 
-#include <chrono>
-#include <cstring>
-
 #include "util/bit.hpp"
 #include "util/log.hpp"
 #include "util/util.hpp"
 
 #include "defs.hpp"
-
-#define NUETRAL (0)
-
-enum {
-    ALL_CHANNELS = 0,
-    CHANNEL_1    = 1,
-    CHANNEL_2    = 2,
-    CHANNEL_3    = 3,
-    CHANNEL_4    = 4,
-};
 
 inline bool _duty_check(u8 duty, u8 wv_count) {
     DebugCheck(duty < 4) << "Invalid duty cycle";
@@ -39,11 +26,6 @@ inline bool _duty_check(u8 duty, u8 wv_count) {
 APU::APU(bool bootrom_enabled) {
     // TODO: figuire out the best init values.
     registers = {0};
-
-    memset(&channel_1, 0, sizeof(channel_1));
-    memset(&channel_2, 0, sizeof(channel_2));
-    memset(&channel_3, 0, sizeof(channel_3));
-    memset(&channel_4, 0, sizeof(channel_4));
 }
 
 APU::~APU() { }
@@ -104,14 +86,14 @@ void APU::tick() {
 
     // 1048576
     if(!(tick_counter % 4)) {
-        timer_clock(1);
-        timer_clock(2);
-        timer_clock(3);
+        timer_clock(CHANNEL_1);
+        timer_clock(CHANNEL_2);
+        timer_clock(CHANNEL_3);
     }
 
     // 2097152 Hz
     if(!(tick_counter % 2)) {
-        timer_clock(4);
+        timer_clock(CHANNEL_4);
     }
 
     tick_counter++;
@@ -171,7 +153,7 @@ void APU::sample(float *left, float *right) {
     *right /= 4;
 }
 
-void APU::timer_clock(u8 chan) {
+void APU::timer_clock(ChannelId chan) {
     switch(chan) {
     case CHANNEL_1:
         if(channel_1.timer == 0) {
@@ -233,7 +215,7 @@ void APU::timer_clock(u8 chan) {
     }
 }
 
-void APU::length_counter_clock(u8 chan) {
+void APU::length_counter_clock(ChannelId chan) {
     switch(chan) {
     case ALL_CHANNELS:
         length_counter_clock(CHANNEL_1);
@@ -280,13 +262,27 @@ void APU::freq_sweep_clock() { }
 
 void APU::freq_sweep_reset() { }
 
-void APU::vol_env_clock(u8 chan) {
-    channel_1.clock_volume_envelope();
-    channel_2.clock_volume_envelope();
-    channel_4.clock_volume_envelope();
+void APU::vol_env_clock(ChannelId chan) {
+    if(chan == CHANNEL_1) {
+        channel_1.clock_volume_envelope();
+    }
+
+    if(chan == CHANNEL_2) {
+        channel_2.clock_volume_envelope();
+    }
+
+    if(chan == CHANNEL_4) {
+        channel_4.clock_volume_envelope();
+    }
+
+    if(chan == ALL_CHANNELS) {
+        channel_1.clock_volume_envelope();
+        channel_2.clock_volume_envelope();
+        channel_4.clock_volume_envelope();
+    }
 }
 
-void APU::trigger(u8 chan) {
+void APU::trigger(ChannelId chan) {
     // Channel is enabled (see length counter).
     // If length counter is zero, it is set to 64 (256 for wave channel).
     // Frequency timer is reloaded with period.
@@ -404,7 +400,7 @@ void APU::write_reg(u8 loc, u8 data) {
     case NR14_REG:
         registers.NR14 = data & NR14_WRITE_MASK;
         if(data & 0x80) {
-            trigger(1);
+            trigger(CHANNEL_1);
         }
         break;
 
@@ -420,7 +416,7 @@ void APU::write_reg(u8 loc, u8 data) {
     case NR24_REG:
         registers.NR24 = data & NR24_WRITE_MASK;
         if(data & 0x80) {
-            trigger(2);
+            trigger(CHANNEL_2);
         }
         break;
 
@@ -435,7 +431,7 @@ void APU::write_reg(u8 loc, u8 data) {
     case NR34_REG:
         registers.NR34 = data & NR34_WRITE_MASK;
         if(data & 0x80) {
-            trigger(3);
+            trigger(CHANNEL_3);
         }
         break;
 
@@ -451,7 +447,7 @@ void APU::write_reg(u8 loc, u8 data) {
     case NR44_REG:
         registers.NR44 = data & NR44_WRITE_MASK;
         if(data & 0x80) {
-            trigger(4);
+            trigger(CHANNEL_4);
         }
         break;
 
