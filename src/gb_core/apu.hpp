@@ -19,7 +19,7 @@ struct APUChannel {
         channel_id(channel_id) { }
 
     bool enabled;
-    bool wav_out;
+    u8   volume_out;
 
     // volume envelope (1, 2, 4)
     u8   volume;
@@ -27,6 +27,16 @@ struct APUChannel {
     u8   period_len;
     u8   period_counter;
     bool increment;
+
+    void init_volume_envelope(u8 init_vol, bool dir, u8 period_len) {
+        DebugCheck(channel_id != ChannelId::CHANNEL_3) << "Volume envelope not supported on channel 3";
+
+        this->volume         = init_vol;
+        this->env_enabled    = period_len > 0;
+        this->period_len     = period_len;
+        this->period_counter = period_len;
+        this->increment      = dir;
+    }
 
     void clock_volume_envelope() {
         DebugCheck(channel_id != ChannelId::CHANNEL_3) << "Volume envelope not supported on channel 3";
@@ -146,11 +156,8 @@ private:
 
 #define reg(X) (registers.X)
     inline u8  ch3_mstr_en() { return Bit::test(reg(NR30), 7); }
-
     inline u8  ch3_snd_len() { return reg(NR31); }
-
-    inline u8  ch3_vol() { return (reg(NR32) >> 5) & 3; }
-
+    inline u8  ch3_vol_shift() { return (reg(NR32) >> 5) & 3; }
     inline u16 ch3_freq() { return reg(NR33) | ((u16)(reg(NR34) & 0x7) << 8); }
 
     inline u8  ch3_len_cntr_en() { return reg(NR34) >> 6; }
@@ -186,6 +193,11 @@ private:
  *Control
  **/
 #define reg(X) (registers.X)
+    inline u8   master_vol_left() { return reg(NR50) & 0x7; }
+    inline bool master_vol_left_vin_en() { return Bit::test(reg(NR50), 3); }
+    inline u8   master_vol_right() { return (reg(NR50) >> 4) & 0x7; }
+    inline bool master_vol_right_vin_en() { return Bit::test(reg(NR50), 7); }
+
     inline bool ch1_L_dac_en() { return Bit::test(reg(NR51), 4); }
     inline bool ch1_R_dac_en() { return Bit::test(reg(NR51), 0); }
     inline bool ch2_L_dac_en() { return Bit::test(reg(NR51), 5); }

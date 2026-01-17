@@ -18,7 +18,7 @@ inline bool _duty_check(u8 duty, u8 wv_count) {
     case 0:  return wv_count == 4;
     case 1:  return wv_count == 4 || wv_count == 5;
     case 2:  return wv_count == 2 || wv_count == 3 || wv_count == 4 || wv_count == 5;
-    case 3:  return !_duty_check(1, wv_count);
+    case 3:  return !(wv_count == 4 || wv_count == 5);
     default: unreachable();
     }
 }
@@ -122,15 +122,11 @@ void APU::tick() {
     tick_counter %= 65536;
 }
 
-void mix_channel(bool wave, u8 volume, float *out) {
-#define _mix(a, b)        (((a) + (b)) / 2)
-    // TODO: figure out the proper range to use for the "DAC"
-    //  if the range is from -1.0 to 1.0 then the silence value would need to be -1.0
-    //  otherwise the volume values 0-7 would be essentially equivalent to 8-F
-    //  #define _normalize(u4val) (((u4val) / 7.5f) - 1.0f)
-#define _normalize(u4val) ((u4val) / 15.0f)
-
-    *out = _mix((wave) ? _normalize(volume & 0xF) : 0.0f, *out);
+void mix_channel(bool en, u8 u4Vol, float *out) {
+    auto volume = (((float)(u4Vol & 0xF) - 7.5f) / 7.5f);
+    if(en) {
+        *out = (*out + volume) / 2.0f;
+    }
 }
 
 void APU::sample(float *left, float *right) {
@@ -138,41 +134,25 @@ void APU::sample(float *left, float *right) {
     *right = 0.0f;
     if(snd_en()) {
         if(channel_1.enabled) {
-            if(ch1_L_dac_en()) {
-                mix_channel(channel_1.wav_out, channel_1.volume, left);
-            }
-            if(ch1_R_dac_en()) {
-                mix_channel(channel_1.wav_out, channel_1.volume, right);
-            }
+            mix_channel(ch1_L_dac_en(), channel_1.volume_out, left);
+            mix_channel(ch1_R_dac_en(), channel_1.volume_out, right);
         }
 
         if(channel_2.enabled) {
-            if(ch2_L_dac_en()) {
-                mix_channel(channel_2.wav_out, channel_2.volume, left);
-            }
-            if(ch2_R_dac_en()) {
-                mix_channel(channel_2.wav_out, channel_2.volume, right);
-            }
+            mix_channel(ch2_L_dac_en(), channel_2.volume_out, left);
+            mix_channel(ch2_R_dac_en(), channel_2.volume_out, right);
         }
 
         // if(channel_3.enabled) {
-        // if(ch3_L_dac_en()) mix_channel(channel_3.wav_out, channel_3.volume, left);
-        // if(ch3_R_dac_en()) mix_channel(channel_3.wav_out, channel_3.volume, right);
+        //     mix_channel(ch3_L_dac_en(), channel_3.volume_out, left);
+        //     mix_channel(ch3_R_dac_en(), channel_3.volume_out, right);
         // }
 
         if(channel_4.enabled) {
-            if(ch4_L_dac_en()) {
-                mix_channel(channel_4.wav_out, channel_4.volume, left);
-            }
-            if(ch4_R_dac_en()) {
-                mix_channel(channel_4.wav_out, channel_4.volume, right);
-            }
+            mix_channel(ch4_L_dac_en(), channel_4.volume_out, left);
+            mix_channel(ch4_R_dac_en(), channel_4.volume_out, right);
         }
     }
-
-    // TODO: temporary, want to make this configurable and put it in core
-    *left /= 4;
-    *right /= 4;
 }
 
 void APU::timer_clock(ChannelId chan) {
@@ -183,18 +163,22 @@ void APU::timer_clock(ChannelId chan) {
 
             channel_1.duty_counter++;
             channel_1.duty_counter %= 8;
-            channel_1.wav_out = _duty_check(ch1_wav_patt_duty(), channel_1.duty_counter);
+            auto wav_out         = _duty_check(ch1_wav_patt_duty(), channel_1.duty_counter);
+
+            channel_1.volume_out = wav_out ? channel_1.volume : 0;
         } else {
             channel_1.timer--;
         }
         break;
+
     case CHANNEL_2:
         if(channel_2.timer == 0) {
             channel_2.timer = 2048 - ch2_freq();
 
             channel_2.duty_counter++;
             channel_2.duty_counter %= 8;
-            channel_2.wav_out = _duty_check(ch2_wav_patt_duty(), channel_2.duty_counter);
+            auto wav_out         = _duty_check(ch2_wav_patt_duty(), channel_2.duty_counter);
+            channel_2.volume_out = wav_out ? channel_2.volume : 0;
         } else {
             channel_2.timer--;
         }
@@ -227,7 +211,7 @@ void APU::timer_clock(ChannelId chan) {
                 }
 
                 // output is inverted!
-                channel_4.wav_out = !Bit::test(channel_4.LFSR_REG, 0);
+                channel_4.volume_out = !Bit::test(channel_4.LFSR_REG, 0) ? channel_4.volume : 0;
             } else {
                 channel_4.shift_clock_cntr--;
             }
@@ -307,11 +291,7 @@ void APU::trigger(ChannelId chan) {
         }
         channel_1.timer          = 2048 - ch1_freq();
 
-        channel_1.period_counter = ch1_env_swp_prd();
-        channel_1.increment      = ch1_env_dir();
-        channel_1.env_enabled    = channel_1.period_counter > 0;
-
-        channel_1.volume         = ch1_init_vol_env();
+        channel_1.init_volume_envelope(ch1_init_vol_env(), ch1_env_dir(), ch1_env_swp_prd());
         // Square 1's sweep does several things
         freq_sweep_reset();
         break;
@@ -322,11 +302,7 @@ void APU::trigger(ChannelId chan) {
         }
         channel_2.timer          = 2048 - ch2_freq();
 
-        channel_2.period_counter = ch2_env_swp_prd();
-        channel_2.increment      = ch2_env_dir();
-        channel_2.env_enabled    = channel_2.period_counter > 0;
-
-        channel_2.volume         = ch2_init_vol_env();
+        channel_2.init_volume_envelope(ch2_init_vol_env(), ch2_env_dir(), ch2_env_swp_prd());
         break;
     case CHANNEL_3:
         channel_3.enabled = true;
@@ -343,18 +319,9 @@ void APU::trigger(ChannelId chan) {
             channel_4.length_counter = 64;
         }
 
-        channel_4.period_counter = ch4_env_swp_prd();
-        channel_4.increment      = ch4_env_dir();
-        channel_4.env_enabled    = channel_4.period_counter > 0;
-
-        channel_4.volume         = ch1_init_vol_env();
-        // static int trigger_count = 0;
-
-        // if(trigger_count) tick_print_enabled = true;
-        // trigger_count++;
-
+        channel_4.init_volume_envelope(ch4_init_vol_env(), ch4_env_dir(), ch4_env_swp_prd());
         // Noise channel's LFSR bits are all set to 1.
-        channel_4.LFSR_REG       = 0xFFFF;
+        channel_4.LFSR_REG = 0xFFFF;
         break;
     }
 }
