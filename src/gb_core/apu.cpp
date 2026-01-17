@@ -113,10 +113,8 @@ void APU::tick() {
         timer_clock(CHANNEL_3);
     }
 
-    // 2097152 Hz
-    if(!(tick_counter % 2)) {
-        timer_clock(CHANNEL_4);
-    }
+    // TODO: should we clock this at full speed, or just reduce the frequency shift?
+    timer_clock(CHANNEL_4);
 
     tick_counter++;
     tick_counter %= 65536;
@@ -184,39 +182,12 @@ void APU::timer_clock(ChannelId chan) {
         }
         break;
     case CHANNEL_4:
-        if(channel_4.cfg_counter == 0) {
-            // this is left shifted by 1 because the output line of the counter is supposed to be inverted on TC, not
-            // reloaded easiest fix is to just double the clock timer and still reload on rising signals
-            channel_4.cfg_counter = (ch4_div_ratio() << 1) + 1;
+        if(channel_4.timer == 0) {
+            channel_4.init_timer(ch4_div_ratio(), ch4_shft_freq());
 
-            if(channel_4.shift_clock_cntr == 0) {
-                channel_4.shift_clock_cntr = 0;
-                Bit::set(&channel_4.shift_clock_cntr, ch4_shft_freq());
-
-                u8 r = Bit::test(channel_4.LFSR_REG, 0) ^ Bit::test(channel_4.LFSR_REG, 1);
-
-                channel_4.LFSR_REG >>= 1;
-                if(ch4_reg_width()) {
-                    if(r) {
-                        Bit::set(&channel_4.LFSR_REG, 6);
-                    } else {
-                        Bit::reset(&channel_4.LFSR_REG, 6);
-                    }
-                }
-
-                if(r) {
-                    Bit::set(&channel_4.LFSR_REG, 14);
-                } else {
-                    Bit::reset(&channel_4.LFSR_REG, 14);
-                }
-
-                // output is inverted!
-                channel_4.volume_out = !Bit::test(channel_4.LFSR_REG, 0) ? channel_4.volume : 0;
-            } else {
-                channel_4.shift_clock_cntr--;
-            }
+            channel_4.volume_out = channel_4.next_lfsr_bit() ? channel_4.volume : 0;
         } else {
-            channel_4.cfg_counter--;
+            channel_4.timer--;
         }
     }
 }
@@ -280,10 +251,11 @@ void APU::trigger(ChannelId chan) {
         break;
     case CHANNEL_4:
         channel_4.enabled = true;
-        channel_2.init_length_counter();
+        channel_4.init_length_counter();
+        channel_4.init_timer(ch4_div_ratio(), ch4_shft_freq());
         channel_4.init_volume_envelope(ch4_init_vol_env(), ch4_env_dir(), ch4_env_swp_prd());
         // Noise channel's LFSR bits are all set to 1.
-        channel_4.LFSR_REG = 0xFFFF;
+        channel_4.reset_lfsr();
         break;
     }
 }
@@ -394,7 +366,10 @@ void APU::write_reg(u8 loc, u8 data) {
         channel_4.length_counter = 64 - ch4_snd_len();
         break;
     case NR42_REG: registers.NR42 = data & NR42_WRITE_MASK; break;
-    case NR43_REG: registers.NR43 = data & NR43_WRITE_MASK; break;
+    case NR43_REG:
+        registers.NR43             = data & NR43_WRITE_MASK;
+        channel_4.LFSR_narrow_mode = Bit::test(data, 3);
+        break;
     case NR44_REG:
         registers.NR44 = data & NR44_WRITE_MASK;
         if(Bit::test(data, 7)) {

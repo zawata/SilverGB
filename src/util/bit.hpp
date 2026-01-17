@@ -197,6 +197,7 @@ namespace Bit {
      * @param v ptr to value
      * @param i bit index
      * @param c conditional value
+     * @deprecated Use set_or_reset instead
      */
     template<typename T>
     __force_inline void set_cond(T *v, uint i, bool c) {
@@ -212,6 +213,7 @@ namespace Bit {
      * @param i bit index
      * @param c conditional value
      * @return T
+     * @deprecated Use set_or_reset instead
      */
     template<typename T>
     __force_inline T set_cond(T v, uint i, bool c) {
@@ -244,6 +246,39 @@ namespace Bit {
     template<typename T>
     __force_inline T reset(T v, uint i) {
         return v & ~Mask::bit<T>(i);
+    }
+
+    /**
+     * write value at bit `i` in `v`
+     * @tparam T Integral, Unsigned
+     * @param v value
+     * @param i bit index
+     * @param c conditional value
+     */
+    template<typename T>
+    __force_inline void set_or_reset(T *v, uint i, bool c) {
+        if(c) {
+            set(v, i);
+        } else {
+            reset(v, i);
+        }
+    }
+
+    /**
+     * set bit `i` in `v` conditionally
+     * @tparam T Integral, Unsigned
+     * @param v value
+     * @param i bit index
+     * @param c conditional value
+     * @return T
+     */
+    template<typename T>
+    __force_inline T set_or_reset(T v, uint i, bool c) {
+        if(c) {
+            return set(v, i);
+        }
+
+        return reset(v, i);
     }
 
     /**

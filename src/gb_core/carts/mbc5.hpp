@@ -30,10 +30,10 @@ struct MBC5_Controller: public MBC1_Base {
         if(bounded(offset, 0_u16, 0x1FFF_u16)) {
             MBC1_Base::set_ram_enable((data & 0xf) == 0xA);
         } else if(bounded(offset, 0x2000_u16, 0x2FFF_u16)) {
-            u16 rom_bank_num = Bit::set_cond(data, 9, Bit::test(this->rom_bank, 9));
+            u16 rom_bank_num = Bit::set_or_reset(data, 9, Bit::test(this->rom_bank, 9));
             MBC1_Base::set_rom_bank(rom_bank_num);
         } else if(bounded(offset, 0x2000_u16, 0x2FFF_u16)) {
-            u16 rom_bank_num = Bit::set_cond(this->rom_bank, 9, Bit::test(data, 0));
+            u16 rom_bank_num = Bit::set_or_reset(this->rom_bank, 9, Bit::test(data, 0));
             MBC1_Base::set_rom_bank(rom_bank_num);
         } else if(bounded(offset, 0x4000_u16, 0x5FFF_u16)) {
             // TODO: rumble

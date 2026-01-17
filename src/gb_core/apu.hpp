@@ -63,7 +63,7 @@ struct APUChannel {
         }
     }
 
-    // programmable timer (1, 2, 3)
+    // timer (1, 2, 3, 4)
     u16  timer;
 
     void init_timer(u16 raw_freq) {
@@ -72,10 +72,6 @@ struct APUChannel {
 
         this->timer = 2048 - raw_freq;
     }
-
-    // configureable timer (4)
-    u8   cfg_counter;
-    u16  shift_clock_cntr;
 
     // length counter (1, 2, 3, 4)
     int  length_counter;
@@ -199,8 +195,29 @@ private:
         Channel4() :
             APUChannel(ChannelId::CHANNEL_4) { }
 
-        // prn generator (4)
-        u16 LFSR_REG;
+        void init_timer(u8 div_ratio, u8 shift_freq) { this->timer = (APU::getDivisor(div_ratio) << (shift_freq)); }
+
+        u16  LFSR_REG;
+        bool LFSR_narrow_mode;
+
+        void reset_lfsr() { this->LFSR_REG = 0x7FFF; }
+
+        bool next_lfsr_bit() {
+            bool bit0 = Bit::test(this->LFSR_REG, 0);
+            bool bit1 = Bit::test(this->LFSR_REG, 1);
+            bool r    = bit0 ^ bit1;
+
+            if(this->LFSR_narrow_mode) {
+                // 7-bit mode
+                Bit::set_or_reset(&this->LFSR_REG, 7, r);
+            }
+
+            // 15-bit mode
+            Bit::set_or_reset(&this->LFSR_REG, 15, r);
+
+            this->LFSR_REG >>= 1;
+            return Bit::test(this->LFSR_REG, 0);
+        }
     } channel_4;
 
 #define reg(X) (registers.X)
@@ -212,7 +229,7 @@ private:
     inline u8   ch4_env_swp_prd() { return reg(NR42) & 0x7; }
 
     inline u8   ch4_shft_freq() { return (reg(NR43) >> 4) & 0xF; }
-    inline u8 ch4_reg_width() { return Bit::test(reg(NR43), 3); }
+    // inline u8   ch4_reg_width() { return Bit::test(reg(NR43), 3); }
     inline u8   ch4_div_ratio() { return reg(NR43) & 7; }
 
     inline bool ch4_len_cntr_en() { return Bit::test(reg(NR44), 6); }
@@ -269,11 +286,12 @@ private:
         u8 NR52;
     } registers;
 
-    u8        wav_ram[WAVRAM_LEN];
+    u8               wav_ram[WAVRAM_LEN];
 
-    inline u8 getDivisor(u8 i) {
+    static inline u8 getDivisor(u8 i) {
+        DebugCheck(i < 8) << "Divisor index out of range";
         const u8 t[8] = {8, 16, 32, 48, 64, 80, 96, 112};
-        return t[i & 0x7];
+        return t[i];
     }
 
     void timer_clock(ChannelId chan);
