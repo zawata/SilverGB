@@ -66,15 +66,41 @@ struct APUChannel {
     // programmable timer (1, 2, 3)
     u16  timer;
 
+    void init_timer(u16 raw_freq) {
+        DebugCheck(channel_id == ChannelId::CHANNEL_4) << "init_timer should not be called for channel 4";
+        DebugCheck(raw_freq < 2048) << "Frequency out of range";
+
+        this->timer = 2048 - raw_freq;
+    }
+
     // configureable timer (4)
-    u32 cfg_counter;
-    u32 shift_clock_cntr;
+    u8   cfg_counter;
+    u16  shift_clock_cntr;
 
     // length counter (1, 2, 3, 4)
-    int length_counter;
+    int  length_counter;
+
+    void init_length_counter() {
+        if(this->length_counter == 0) {
+            if(channel_id == ChannelId::CHANNEL_3) {
+                this->length_counter = 256;
+            } else {
+                this->length_counter = 64;
+            }
+        }
+    }
+
+    void clock_length_counter(bool enabled) {
+        if(this->length_counter && enabled) {
+            this->length_counter--;
+            if(!this->length_counter) {
+                this->enabled = false;
+            }
+        }
+    }
 
     // duty cycle generator (1, 2)
-    u8  duty_counter;
+    u8 duty_counter;
 };
 
 class IO_Bus;
@@ -106,20 +132,20 @@ private:
     } channel_1;
 
 #define reg(X) (registers.X)
-    inline u8  ch1_sweep_rt() { return (reg(NR10) >> 4) & 7; }
-    inline u8  ch1_sweep_dir() { return Bit::test(reg(NR10), 3); }
-    inline u8  ch1_sweep_shft_amt() { return reg(NR10) & 3; }
+    inline u8   ch1_sweep_rt() { return (reg(NR10) >> 4) & 7; }
+    inline u8   ch1_sweep_dir() { return Bit::test(reg(NR10), 3); }
+    inline u8   ch1_sweep_shft_amt() { return reg(NR10) & 3; }
 
-    inline u8  ch1_wav_patt_duty() { return reg(NR11) >> 6; }
-    inline u8  ch1_snd_len() { return reg(NR11) & 0x3F; }
+    inline u8   ch1_wav_patt_duty() { return reg(NR11) >> 6; }
+    inline u8   ch1_snd_len() { return reg(NR11) & 0x1F; }
 
-    inline u8  ch1_init_vol_env() { return reg(NR12) >> 4; }
-    inline u8  ch1_env_dir() { return Bit::test(reg(NR12), 3); }
-    inline u8  ch1_env_swp_prd() { return reg(NR12) & 0x7; }
+    inline u8   ch1_init_vol_env() { return reg(NR12) >> 4; }
+    inline u8   ch1_env_dir() { return Bit::test(reg(NR12), 3); }
+    inline u8   ch1_env_swp_prd() { return reg(NR12) & 0x7; }
 
-    inline u16 ch1_freq() { return reg(NR13) | ((u16)(reg(NR14) & 0x7) << 8); }
+    inline u16  ch1_freq() { return reg(NR13) | ((u16)(reg(NR14) & 0x7) << 8); }
 
-    inline u8  ch1_len_cntr_en() { return reg(NR14) >> 6; }
+    inline bool ch1_len_cntr_en() { return Bit::test(reg(NR14), 6); }
 #undef reg
 
     /**
@@ -132,7 +158,7 @@ private:
 
 #define reg(X) (registers.X)
     inline u8  ch2_wav_patt_duty() { return reg(NR21) >> 6; }
-    inline u8  ch2_snd_len() { return reg(NR21) & 0x3F; }
+    inline u8  ch2_snd_len() { return reg(NR21) & 0x1F; }
 
     inline u8  ch2_init_vol_env() { return reg(NR22) >> 4; }
     inline u8  ch2_env_dir() { return Bit::test(reg(NR22), 3); }
@@ -140,7 +166,7 @@ private:
 
     inline u16 ch2_freq() { return reg(NR23) | ((u16)(reg(NR24) & 0x7) << 8); }
 
-    inline u8  ch2_len_cntr_en() { return reg(NR24) >> 6; }
+    inline u8  ch2_len_cntr_en() { return Bit::test(reg(NR24), 6); }
 #undef reg
 
     /**
@@ -155,12 +181,15 @@ private:
     } channel_3;
 
 #define reg(X) (registers.X)
-    inline u8  ch3_mstr_en() { return Bit::test(reg(NR30), 7); }
-    inline u8  ch3_snd_len() { return reg(NR31); }
-    inline u8  ch3_vol_shift() { return (reg(NR32) >> 5) & 3; }
-    inline u16 ch3_freq() { return reg(NR33) | ((u16)(reg(NR34) & 0x7) << 8); }
+    inline u8   ch3_mstr_en() { return Bit::test(reg(NR30), 7); }
 
-    inline u8  ch3_len_cntr_en() { return reg(NR34) >> 6; }
+    inline u8   ch3_snd_len() { return reg(NR31); }
+
+    inline u8   ch3_vol_shift() { return (reg(NR32) >> 5) & 3; }
+
+    inline u16  ch3_freq() { return reg(NR33) | ((u16)(reg(NR34) & 0x7) << 8); }
+
+    inline bool ch3_len_cntr_en() { return Bit::test(reg(NR34), 6); }
 #undef reg
 
     /**
@@ -175,18 +204,18 @@ private:
     } channel_4;
 
 #define reg(X) (registers.X)
-    inline u8 ch4_wav_patt_duty() { return reg(NR41) >> 6; }
-    inline u8 ch4_snd_len() { return reg(NR41) & 0x3F; }
+    inline u8   ch4_wav_patt_duty() { return reg(NR41) >> 6; }
+    inline u8   ch4_snd_len() { return reg(NR41) & 0x1F; }
 
-    inline u8 ch4_init_vol_env() { return reg(NR42) >> 4; }
-    inline u8 ch4_env_dir() { return Bit::test(reg(NR42), 3); }
-    inline u8 ch4_env_swp_prd() { return reg(NR42) & 0x7; }
+    inline u8   ch4_init_vol_env() { return reg(NR42) >> 4; }
+    inline u8   ch4_env_dir() { return Bit::test(reg(NR42), 3); }
+    inline u8   ch4_env_swp_prd() { return reg(NR42) & 0x7; }
 
-    inline u8 ch4_shft_freq() { return (reg(NR43) >> 4) & 0xF; }
+    inline u8   ch4_shft_freq() { return (reg(NR43) >> 4) & 0xF; }
     inline u8 ch4_reg_width() { return Bit::test(reg(NR43), 3); }
-    inline u8 ch4_div_ratio() { return reg(NR43) & 7; }
+    inline u8   ch4_div_ratio() { return reg(NR43) & 7; }
 
-    inline u8 ch4_len_cntr_en() { return Bit::test(reg(NR44), 6); }
+    inline bool ch4_len_cntr_en() { return Bit::test(reg(NR44), 6); }
 #undef reg
 
 /**

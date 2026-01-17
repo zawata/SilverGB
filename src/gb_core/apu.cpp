@@ -106,7 +106,7 @@ void APU::tick() {
         frame_sequence_cntr %= 8;
     }
 
-    // 1048576
+    // 1048576 Hz
     if(!(tick_counter % 4)) {
         timer_clock(CHANNEL_1);
         timer_clock(CHANNEL_2);
@@ -159,7 +159,7 @@ void APU::timer_clock(ChannelId chan) {
     switch(chan) {
     case CHANNEL_1:
         if(channel_1.timer == 0) {
-            channel_1.timer = 2048 - ch1_freq();
+            channel_1.init_timer(ch1_freq());
 
             channel_1.duty_counter++;
             channel_1.duty_counter %= 8;
@@ -173,7 +173,7 @@ void APU::timer_clock(ChannelId chan) {
 
     case CHANNEL_2:
         if(channel_2.timer == 0) {
-            channel_2.timer = 2048 - ch2_freq();
+            channel_2.init_timer(ch2_freq());
 
             channel_2.duty_counter++;
             channel_2.duty_counter %= 8;
@@ -223,38 +223,10 @@ void APU::timer_clock(ChannelId chan) {
 
 void APU::length_counter_clock(ChannelId chan) {
     switch(chan) {
-    case CHANNEL_1:
-        if(channel_1.length_counter && channel_1.enabled) {
-            channel_1.length_counter--;
-            if(!channel_1.length_counter) {
-                channel_1.enabled = false;
-            }
-        }
-        break;
-    case CHANNEL_2:
-        if(!channel_2.length_counter && channel_2.enabled) {
-            channel_2.length_counter--;
-            if(!channel_2.length_counter) {
-                channel_2.enabled = false;
-            }
-        }
-        break;
-    case CHANNEL_3:
-        if(!channel_3.length_counter && channel_3.enabled) {
-            channel_3.length_counter--;
-            if(!channel_3.length_counter) {
-                channel_3.enabled = false;
-            }
-        }
-        break;
-    case CHANNEL_4:
-        if(!channel_4.length_counter && channel_4.enabled) {
-            channel_4.length_counter--;
-            if(!channel_4.length_counter) {
-                channel_4.enabled = false;
-            }
-        }
-        break;
+    case CHANNEL_1: channel_1.clock_length_counter(ch1_len_cntr_en()); break;
+    case CHANNEL_2: channel_2.clock_length_counter(ch2_len_cntr_en()); break;
+    case CHANNEL_3: channel_3.clock_length_counter(ch3_len_cntr_en()); break;
+    case CHANNEL_4: channel_4.clock_length_counter(ch4_len_cntr_en()); break;
     }
 }
 
@@ -286,39 +258,29 @@ void APU::trigger(ChannelId chan) {
     switch(chan) {
     case CHANNEL_1:
         channel_1.enabled = true;
-        if(channel_1.length_counter == 0) {
-            channel_1.length_counter = 64;
-        }
-        channel_1.timer          = 2048 - ch1_freq();
-
+        channel_1.init_length_counter();
+        channel_1.init_timer(ch1_freq());
         channel_1.init_volume_envelope(ch1_init_vol_env(), ch1_env_dir(), ch1_env_swp_prd());
         // Square 1's sweep does several things
         freq_sweep_reset();
         break;
     case CHANNEL_2:
         channel_2.enabled = true;
-        if(channel_2.length_counter == 0) {
-            channel_2.length_counter = 64;
-        }
-        channel_2.timer          = 2048 - ch2_freq();
-
+        channel_2.init_length_counter();
+        channel_2.init_timer(ch2_freq());
         channel_2.init_volume_envelope(ch2_init_vol_env(), ch2_env_dir(), ch2_env_swp_prd());
         break;
     case CHANNEL_3:
         channel_3.enabled = true;
-        if(channel_3.length_counter == 0) {
-            channel_3.length_counter = 256;
-        }
+        channel_3.init_length_counter();
+        channel_3.init_timer(ch3_freq());
 
         // Wave channel's position is set to 0 but sample buffer is NOT refilled.
         channel_3.wave_pos = 0;
         break;
     case CHANNEL_4:
         channel_4.enabled = true;
-        if(channel_4.length_counter == 0) {
-            channel_4.length_counter = 64;
-        }
-
+        channel_2.init_length_counter();
         channel_4.init_volume_envelope(ch4_init_vol_env(), ch4_env_dir(), ch4_env_swp_prd());
         // Noise channel's LFSR bits are all set to 1.
         channel_4.LFSR_REG = 0xFFFF;
@@ -355,8 +317,24 @@ u8 APU::read_reg(u8 loc) {
 
     case NR50_REG: return registers.NR50 & NR50_READ_MASK;
     case NR51_REG: return registers.NR51 & NR51_READ_MASK;
-    case NR52_REG: return registers.NR52 & NR52_READ_MASK;
-    default:       LogWarn("APU") << "Read from unknown register: " << as_hex(loc); return 0xFF;
+    case NR52_REG: {
+        u8 val = registers.NR52 & NR52_READ_MASK;
+        if(channel_1.length_counter > 0 || ch1_len_cntr_en()) {
+            Bit::set(&val, 0);
+        }
+        if(channel_2.length_counter > 0 || ch2_len_cntr_en()) {
+            Bit::set(&val, 1);
+        }
+        if(channel_3.length_counter > 0 || ch3_len_cntr_en()) {
+            Bit::set(&val, 2);
+        }
+        if(channel_4.length_counter > 0 || ch4_len_cntr_en()) {
+            Bit::set(&val, 3);
+        }
+
+        return val;
+    };
+    default: LogWarn("APU") << "Read from unknown register: " << as_hex(loc); return 0xFF;
     }
 }
 
@@ -366,17 +344,13 @@ void APU::write_reg(u8 loc, u8 data) {
     case NR10_REG: registers.NR10 = data & NR10_WRITE_MASK; break;
     case NR11_REG:
         registers.NR11           = data & NR11_WRITE_MASK;
-        channel_1.length_counter = ~ch1_snd_len() + 1;
+        channel_1.length_counter = 64 - ch1_snd_len();
         break;
-    case NR12_REG:
-        registers.NR12           = data & NR12_WRITE_MASK;
-        channel_1.volume         = data >> 4;
-        channel_1.period_counter = data & 0x07;
-        break;
+    case NR12_REG: registers.NR12 = data & NR12_WRITE_MASK; break;
     case NR13_REG: registers.NR13 = data & NR13_WRITE_MASK; break;
     case NR14_REG:
         registers.NR14 = data & NR14_WRITE_MASK;
-        if(data & 0x80) {
+        if(Bit::test(data, 7)) {
             trigger(CHANNEL_1);
         }
         break;
@@ -386,13 +360,13 @@ void APU::write_reg(u8 loc, u8 data) {
 
     case NR21_REG:
         registers.NR21           = data & NR21_WRITE_MASK;
-        channel_2.length_counter = ~ch2_snd_len() + 1;
+        channel_2.length_counter = 64 - ch2_snd_len();
         break;
     case NR22_REG: registers.NR22 = data & NR22_WRITE_MASK; break;
     case NR23_REG: registers.NR23 = data & NR23_WRITE_MASK; break;
     case NR24_REG:
         registers.NR24 = data & NR24_WRITE_MASK;
-        if(data & 0x80) {
+        if(Bit::test(data, 7)) {
             trigger(CHANNEL_2);
         }
         break;
@@ -401,13 +375,13 @@ void APU::write_reg(u8 loc, u8 data) {
     case NR30_REG: registers.NR30 = data & NR30_WRITE_MASK; break;
     case NR31_REG:
         registers.NR31           = data & NR31_WRITE_MASK;
-        channel_3.length_counter = 256 - data;
+        channel_3.length_counter = 256 - ch3_snd_len();
         break;
     case NR32_REG: registers.NR32 = data & NR32_WRITE_MASK; break;
     case NR33_REG: registers.NR33 = data & NR33_WRITE_MASK; break;
     case NR34_REG:
         registers.NR34 = data & NR34_WRITE_MASK;
-        if(data & 0x80) {
+        if(Bit::test(data, 7)) {
             trigger(CHANNEL_3);
         }
         break;
@@ -417,13 +391,13 @@ void APU::write_reg(u8 loc, u8 data) {
 
     case NR41_REG:
         registers.NR41           = data & NR41_WRITE_MASK;
-        channel_4.length_counter = 64 - (data & 0x3F);
+        channel_4.length_counter = 64 - ch4_snd_len();
         break;
     case NR42_REG: registers.NR42 = data & NR42_WRITE_MASK; break;
     case NR43_REG: registers.NR43 = data & NR43_WRITE_MASK; break;
     case NR44_REG:
         registers.NR44 = data & NR44_WRITE_MASK;
-        if(data & 0x80) {
+        if(Bit::test(data, 7)) {
             trigger(CHANNEL_4);
         }
         break;
