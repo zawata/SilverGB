@@ -87,10 +87,7 @@ void APU::tick() {
         }
 
         if(clock_length_counter) {
-            length_counter_clock(CHANNEL_1);
-            length_counter_clock(CHANNEL_2);
-            length_counter_clock(CHANNEL_3);
-            length_counter_clock(CHANNEL_4);
+            length_counter_clock();
         }
 
         if(clock_sweep) {
@@ -98,9 +95,7 @@ void APU::tick() {
         }
 
         if(clock_vol_env) {
-            vol_env_clock(CHANNEL_1);
-            vol_env_clock(CHANNEL_2);
-            vol_env_clock(CHANNEL_4);
+            vol_env_clock();
         }
 
         frame_sequence_cntr++;
@@ -162,7 +157,7 @@ void APU::timer_clock(ChannelId chan) {
 
             channel_1.duty_counter++;
             channel_1.duty_counter %= 8;
-            auto wav_out         = _duty_check(ch1_wav_patt_duty(), channel_1.duty_counter);
+            auto wav_out         = _duty_check(channel_1.r_wav_patt_duty(), channel_1.duty_counter);
 
             channel_1.volume_out = wav_out ? channel_1.volume : 0;
         } else {
@@ -172,11 +167,11 @@ void APU::timer_clock(ChannelId chan) {
 
     case CHANNEL_2:
         if(channel_2.timer == 0) {
-            channel_2.init_timer(ch2_period());
+            channel_2.init_timer();
 
             channel_2.duty_counter++;
             channel_2.duty_counter %= 8;
-            auto wav_out         = _duty_check(ch2_wav_patt_duty(), channel_2.duty_counter);
+            auto wav_out         = _duty_check(channel_2.r_wav_patt_duty(), channel_2.duty_counter);
             channel_2.volume_out = wav_out ? channel_2.volume : 0;
         } else {
             channel_2.timer--;
@@ -184,7 +179,7 @@ void APU::timer_clock(ChannelId chan) {
         break;
     case CHANNEL_4:
         if(channel_4.timer == 0) {
-            channel_4.init_timer(ch4_div_ratio(), ch4_shft_freq());
+            channel_4.init_timer();
 
             channel_4.volume_out = channel_4.next_lfsr_bit() ? channel_4.volume : 0;
         } else {
@@ -193,27 +188,17 @@ void APU::timer_clock(ChannelId chan) {
     }
 }
 
-void APU::length_counter_clock(ChannelId chan) {
-    switch(chan) {
-    case CHANNEL_1: channel_1.clock_length_counter(ch1_len_cntr_en()); break;
-    case CHANNEL_2: channel_2.clock_length_counter(ch2_len_cntr_en()); break;
-    case CHANNEL_3: channel_3.clock_length_counter(ch3_len_cntr_en()); break;
-    case CHANNEL_4: channel_4.clock_length_counter(ch4_len_cntr_en()); break;
-    }
+void APU::length_counter_clock() {
+    channel_1.clock_length_counter(channel_1.r_len_cntr_en());
+    channel_2.clock_length_counter(channel_2.r_len_cntr_en());
+    channel_3.clock_length_counter(channel_3.r_len_cntr_en());
+    channel_4.clock_length_counter(channel_4.r_len_cntr_en());
 }
 
-void APU::vol_env_clock(ChannelId chan) {
-    if(chan == CHANNEL_1) {
-        channel_1.clock_volume_envelope();
-    }
-
-    if(chan == CHANNEL_2) {
-        channel_2.clock_volume_envelope();
-    }
-
-    if(chan == CHANNEL_4) {
-        channel_4.clock_volume_envelope();
-    }
+void APU::vol_env_clock() {
+    channel_1.clock_volume_envelope();
+    channel_2.clock_volume_envelope();
+    channel_4.clock_volume_envelope();
 }
 
 void APU::trigger(ChannelId chan) {
@@ -228,21 +213,21 @@ void APU::trigger(ChannelId chan) {
         channel_1.enabled = true;
         channel_1.init_length_counter();
         channel_1.init_timer();
-        channel_1.init_volume_envelope(ch1_init_vol_env(), ch1_env_dir(), ch1_env_swp_prd());
+        channel_1.init_volume_envelope(channel_1.r_init_vol_env(), channel_1.r_env_dir(), channel_1.r_env_swp_prd());
 
         // Square 1's sweep does several things
-        channel_1.reset_freq_sweep(ch1_period());
+        channel_1.reset_freq_sweep();
         break;
     case CHANNEL_2:
         channel_2.enabled = true;
         channel_2.init_length_counter();
-        channel_2.init_timer(ch2_period());
-        channel_2.init_volume_envelope(ch2_init_vol_env(), ch2_env_dir(), ch2_env_swp_prd());
+        channel_2.init_timer();
+        channel_2.init_volume_envelope(channel_2.r_init_vol_env(), channel_2.r_env_dir(), channel_2.r_env_swp_prd());
         break;
     case CHANNEL_3:
         channel_3.enabled = true;
         channel_3.init_length_counter();
-        channel_3.init_timer(ch3_period());
+        channel_3.init_timer();
 
         // Wave channel's position is set to 0 but sample buffer is NOT refilled.
         channel_3.wave_pos = 0;
@@ -250,8 +235,8 @@ void APU::trigger(ChannelId chan) {
     case CHANNEL_4:
         channel_4.enabled = true;
         channel_4.init_length_counter();
-        channel_4.init_timer(ch4_div_ratio(), ch4_shft_freq());
-        channel_4.init_volume_envelope(ch4_init_vol_env(), ch4_env_dir(), ch4_env_swp_prd());
+        channel_4.init_timer();
+        channel_4.init_volume_envelope(channel_4.r_init_vol_env(), channel_4.r_env_dir(), channel_4.r_env_swp_prd());
 
         // Noise channel's LFSR bits are all set to 1.
         channel_4.reset_lfsr();
@@ -262,44 +247,44 @@ void APU::trigger(ChannelId chan) {
 // TODO: all of this can be moved to the IO reg-io wrappers
 u8 APU::read_reg(u8 loc) {
     switch(loc) {
-    case NR10_REG: return registers.NR10 & NR10_READ_MASK;
-    case NR11_REG: return registers.NR11 & NR11_READ_MASK;
-    case NR12_REG: return registers.NR12 & NR12_READ_MASK;
-    case NR13_REG: return registers.NR13 & NR13_READ_MASK;
-    case NR14_REG: return registers.NR14 & NR14_READ_MASK;
+    case NR10_REG: return channel_1.registers.NR10 & NR10_READ_MASK;
+    case NR11_REG: return channel_1.registers.NR11 & NR11_READ_MASK;
+    case NR12_REG: return channel_1.registers.NR12 & NR12_READ_MASK;
+    case NR13_REG: return channel_1.registers.NR13 & NR13_READ_MASK;
+    case NR14_REG: return channel_1.registers.NR14 & NR14_READ_MASK;
 
     case NR20_REG: return NR20_DEFAULTS;
-    case NR21_REG: return registers.NR21 & NR21_READ_MASK;
-    case NR22_REG: return registers.NR22 & NR22_READ_MASK;
-    case NR23_REG: return registers.NR23 & NR23_READ_MASK;
-    case NR24_REG: return registers.NR24 & NR24_READ_MASK;
+    case NR21_REG: return channel_2.registers.NR21 & NR21_READ_MASK;
+    case NR22_REG: return channel_2.registers.NR22 & NR22_READ_MASK;
+    case NR23_REG: return channel_2.registers.NR23 & NR23_READ_MASK;
+    case NR24_REG: return channel_2.registers.NR24 & NR24_READ_MASK;
 
-    case NR30_REG: return registers.NR30 & NR30_READ_MASK;
-    case NR31_REG: return registers.NR31 & NR31_READ_MASK;
-    case NR32_REG: return registers.NR32 & NR32_READ_MASK;
-    case NR33_REG: return registers.NR33 & NR33_READ_MASK;
-    case NR34_REG: return registers.NR34 & NR34_READ_MASK;
+    case NR30_REG: return channel_3.registers.NR30 & NR30_READ_MASK;
+    case NR31_REG: return channel_3.registers.NR31 & NR31_READ_MASK;
+    case NR32_REG: return channel_3.registers.NR32 & NR32_READ_MASK;
+    case NR33_REG: return channel_3.registers.NR33 & NR33_READ_MASK;
+    case NR34_REG: return channel_3.registers.NR34 & NR34_READ_MASK;
 
     case NR40_REG: return NR40_DEFAULTS;
-    case NR41_REG: return registers.NR41 & NR41_READ_MASK;
-    case NR42_REG: return registers.NR42 & NR42_READ_MASK;
-    case NR43_REG: return registers.NR43 & NR43_READ_MASK;
-    case NR44_REG: return registers.NR44 & NR44_READ_MASK;
+    case NR41_REG: return channel_4.registers.NR41 & NR41_READ_MASK;
+    case NR42_REG: return channel_4.registers.NR42 & NR42_READ_MASK;
+    case NR43_REG: return channel_4.registers.NR43 & NR43_READ_MASK;
+    case NR44_REG: return channel_4.registers.NR44 & NR44_READ_MASK;
 
     case NR50_REG: return registers.NR50 & NR50_READ_MASK;
     case NR51_REG: return registers.NR51 & NR51_READ_MASK;
     case NR52_REG: {
         u8 val = registers.NR52 & NR52_READ_MASK;
-        if(channel_1.length_counter > 0 || ch1_len_cntr_en()) {
+        if(channel_1.length_counter > 0 || channel_1.r_len_cntr_en()) {
             Bit::set(&val, 0);
         }
-        if(channel_2.length_counter > 0 || ch2_len_cntr_en()) {
+        if(channel_2.length_counter > 0 || channel_2.r_len_cntr_en()) {
             Bit::set(&val, 1);
         }
-        if(channel_3.length_counter > 0 || ch3_len_cntr_en()) {
+        if(channel_3.length_counter > 0 || channel_3.r_len_cntr_en()) {
             Bit::set(&val, 2);
         }
-        if(channel_4.length_counter > 0 || ch4_len_cntr_en()) {
+        if(channel_4.length_counter > 0 || channel_4.r_len_cntr_en()) {
             Bit::set(&val, 3);
         }
 
@@ -313,21 +298,21 @@ void APU::write_reg(u8 loc, u8 data) {
     switch(loc) {
     // channel 1 registers
     case NR10_REG: {
-        registers.NR10            = data & NR10_WRITE_MASK;
+        channel_1.registers.NR10  = data & NR10_WRITE_MASK;
 
-        channel_1.sweep_pace      = ch1_sweep_pace();
-        channel_1.sweep_dir       = ch1_sweep_dir();
-        channel_1.sweep_shift_amt = ch1_sweep_step();
+        channel_1.sweep_pace      = channel_1.r_sweep_pace();
+        channel_1.sweep_dir       = channel_1.r_sweep_dir();
+        channel_1.sweep_shift_amt = channel_1.r_sweep_step();
         break;
     }
     case NR11_REG:
-        registers.NR11           = data & NR11_WRITE_MASK;
-        channel_1.length_counter = 64 - ch1_snd_len();
+        channel_1.registers.NR11 = data & NR11_WRITE_MASK;
+        channel_1.length_counter = 64 - channel_1.r_snd_len();
         break;
-    case NR12_REG: registers.NR12 = data & NR12_WRITE_MASK; break;
-    case NR13_REG: registers.NR13 = data & NR13_WRITE_MASK; break;
+    case NR12_REG: channel_1.registers.NR12 = data & NR12_WRITE_MASK; break;
+    case NR13_REG: channel_1.registers.NR13 = data & NR13_WRITE_MASK; break;
     case NR14_REG:
-        registers.NR14 = data & NR14_WRITE_MASK;
+        channel_1.registers.NR14 = data & NR14_WRITE_MASK;
         if(Bit::test(data, 7)) {
             trigger(CHANNEL_1);
         }
@@ -335,30 +320,29 @@ void APU::write_reg(u8 loc, u8 data) {
 
     // channel 2 registers
     case NR20_REG: break;
-
     case NR21_REG:
-        registers.NR21           = data & NR21_WRITE_MASK;
-        channel_2.length_counter = 64 - ch2_snd_len();
+        channel_2.registers.NR21 = data & NR21_WRITE_MASK;
+        channel_2.length_counter = 64 - channel_2.r_snd_len();
         break;
-    case NR22_REG: registers.NR22 = data & NR22_WRITE_MASK; break;
-    case NR23_REG: registers.NR23 = data & NR23_WRITE_MASK; break;
+    case NR22_REG: channel_2.registers.NR22 = data & NR22_WRITE_MASK; break;
+    case NR23_REG: channel_2.registers.NR23 = data & NR23_WRITE_MASK; break;
     case NR24_REG:
-        registers.NR24 = data & NR24_WRITE_MASK;
+        channel_2.registers.NR24 = data & NR24_WRITE_MASK;
         if(Bit::test(data, 7)) {
             trigger(CHANNEL_2);
         }
         break;
 
     // channel 3 registers
-    case NR30_REG: registers.NR30 = data & NR30_WRITE_MASK; break;
+    case NR30_REG: channel_3.registers.NR30 = data & NR30_WRITE_MASK; break;
     case NR31_REG:
-        registers.NR31           = data & NR31_WRITE_MASK;
-        channel_3.length_counter = 256 - ch3_snd_len();
+        channel_3.registers.NR31 = data & NR31_WRITE_MASK;
+        channel_3.length_counter = 256 - channel_3.r_snd_len();
         break;
-    case NR32_REG: registers.NR32 = data & NR32_WRITE_MASK; break;
-    case NR33_REG: registers.NR33 = data & NR33_WRITE_MASK; break;
+    case NR32_REG: channel_3.registers.NR32 = data & NR32_WRITE_MASK; break;
+    case NR33_REG: channel_3.registers.NR33 = data & NR33_WRITE_MASK; break;
     case NR34_REG:
-        registers.NR34 = data & NR34_WRITE_MASK;
+        channel_3.registers.NR34 = data & NR34_WRITE_MASK;
         if(Bit::test(data, 7)) {
             trigger(CHANNEL_3);
         }
@@ -368,16 +352,16 @@ void APU::write_reg(u8 loc, u8 data) {
     case NR40_REG: break;
 
     case NR41_REG:
-        registers.NR41           = data & NR41_WRITE_MASK;
-        channel_4.length_counter = 64 - ch4_snd_len();
+        channel_4.registers.NR41 = data & NR41_WRITE_MASK;
+        channel_4.length_counter = 64 - channel_4.r_snd_len();
         break;
-    case NR42_REG: registers.NR42 = data & NR42_WRITE_MASK; break;
+    case NR42_REG: channel_4.registers.NR42 = data & NR42_WRITE_MASK; break;
     case NR43_REG:
-        registers.NR43             = data & NR43_WRITE_MASK;
+        channel_4.registers.NR43   = data & NR43_WRITE_MASK;
         channel_4.LFSR_narrow_mode = Bit::test(data, 3);
         break;
     case NR44_REG:
-        registers.NR44 = data & NR44_WRITE_MASK;
+        channel_4.registers.NR44 = data & NR44_WRITE_MASK;
         if(Bit::test(data, 7)) {
             trigger(CHANNEL_4);
         }
@@ -393,11 +377,12 @@ void APU::write_reg(u8 loc, u8 data) {
 u8 APU::read_wavram(u8 loc) {
     DebugCheck(loc < WAVRAM_LEN) << "Tried to read from WAVRAM out of bounds";
 
-    return wav_ram[loc];
+    return channel_3.wav_ram[loc];
 }
 
 void APU::write_wavram(u8 loc, u8 data) {
     DebugCheck(loc < WAVRAM_LEN) << "Tried to write from WAVRAM out of bounds";
 
     wav_ram[loc] = data;
+    channel_3.wav_ram[loc] = data;
 }
