@@ -39,7 +39,7 @@ APU::~APU() { }
 // My Function Table
 // Square 1: freq_sweep_clock -> timer_clock (duty) -> length_counter_clock -> vol_env_clock -> sample
 // Square 2:                     timer_clock (duty) -> length_counter_clock -> vol_env_clock -> sample
-// Wave:                         timer_clock (wave) -> length_counter_clock -> vol_env_clock -> sample
+// Wave:                         timer_clock (wave) -> length_counter_clock ->                  sample
 // Noise:                        timer_clock (LFSR) -> length_counter_clock -> vol_env_clock -> sample
 
 /**
@@ -62,6 +62,7 @@ APU::~APU() { }
 bool tick_print_enabled = false;
 
 void APU::tick() {
+    // TODO: this is clocked by the DIV register, not the master clock
     // 512 Hz
     if(!(tick_counter % 8192)) {
         bool clock_length_counter = false;
@@ -93,7 +94,7 @@ void APU::tick() {
         }
 
         if(clock_sweep) {
-            freq_sweep_clock();
+            channel_1.clock_freq_sweep();
         }
 
         if(clock_vol_env) {
@@ -141,10 +142,10 @@ void APU::sample(float *left, float *right) {
             mix_channel(ch2_R_dac_en(), channel_2.volume_out, right);
         }
 
-        // if(channel_3.enabled) {
-        //     mix_channel(ch3_L_dac_en(), channel_3.volume_out, left);
-        //     mix_channel(ch3_R_dac_en(), channel_3.volume_out, right);
-        // }
+        if(channel_3.enabled) {
+            mix_channel(ch3_L_dac_en(), channel_3.volume_out, left);
+            mix_channel(ch3_R_dac_en(), channel_3.volume_out, right);
+        }
 
         if(channel_4.enabled) {
             mix_channel(ch4_L_dac_en(), channel_4.volume_out, left);
@@ -157,7 +158,7 @@ void APU::timer_clock(ChannelId chan) {
     switch(chan) {
     case CHANNEL_1:
         if(channel_1.timer == 0) {
-            channel_1.init_timer(ch1_freq());
+            channel_1.init_timer();
 
             channel_1.duty_counter++;
             channel_1.duty_counter %= 8;
@@ -171,7 +172,7 @@ void APU::timer_clock(ChannelId chan) {
 
     case CHANNEL_2:
         if(channel_2.timer == 0) {
-            channel_2.init_timer(ch2_freq());
+            channel_2.init_timer(ch2_period());
 
             channel_2.duty_counter++;
             channel_2.duty_counter %= 8;
@@ -201,10 +202,6 @@ void APU::length_counter_clock(ChannelId chan) {
     }
 }
 
-void APU::freq_sweep_clock() { }
-
-void APU::freq_sweep_reset() { }
-
 void APU::vol_env_clock(ChannelId chan) {
     if(chan == CHANNEL_1) {
         channel_1.clock_volume_envelope();
@@ -230,21 +227,22 @@ void APU::trigger(ChannelId chan) {
     case CHANNEL_1:
         channel_1.enabled = true;
         channel_1.init_length_counter();
-        channel_1.init_timer(ch1_freq());
+        channel_1.init_timer();
         channel_1.init_volume_envelope(ch1_init_vol_env(), ch1_env_dir(), ch1_env_swp_prd());
+
         // Square 1's sweep does several things
-        freq_sweep_reset();
+        channel_1.reset_freq_sweep(ch1_period());
         break;
     case CHANNEL_2:
         channel_2.enabled = true;
         channel_2.init_length_counter();
-        channel_2.init_timer(ch2_freq());
+        channel_2.init_timer(ch2_period());
         channel_2.init_volume_envelope(ch2_init_vol_env(), ch2_env_dir(), ch2_env_swp_prd());
         break;
     case CHANNEL_3:
         channel_3.enabled = true;
         channel_3.init_length_counter();
-        channel_3.init_timer(ch3_freq());
+        channel_3.init_timer(ch3_period());
 
         // Wave channel's position is set to 0 but sample buffer is NOT refilled.
         channel_3.wave_pos = 0;
@@ -254,6 +252,7 @@ void APU::trigger(ChannelId chan) {
         channel_4.init_length_counter();
         channel_4.init_timer(ch4_div_ratio(), ch4_shft_freq());
         channel_4.init_volume_envelope(ch4_init_vol_env(), ch4_env_dir(), ch4_env_swp_prd());
+
         // Noise channel's LFSR bits are all set to 1.
         channel_4.reset_lfsr();
         break;
@@ -313,7 +312,14 @@ u8 APU::read_reg(u8 loc) {
 void APU::write_reg(u8 loc, u8 data) {
     switch(loc) {
     // channel 1 registers
-    case NR10_REG: registers.NR10 = data & NR10_WRITE_MASK; break;
+    case NR10_REG: {
+        registers.NR10            = data & NR10_WRITE_MASK;
+
+        channel_1.sweep_pace      = ch1_sweep_pace();
+        channel_1.sweep_dir       = ch1_sweep_dir();
+        channel_1.sweep_shift_amt = ch1_sweep_step();
+        break;
+    }
     case NR11_REG:
         registers.NR11           = data & NR11_WRITE_MASK;
         channel_1.length_counter = 64 - ch1_snd_len();
@@ -380,6 +386,7 @@ void APU::write_reg(u8 loc, u8 data) {
     case NR50_REG: registers.NR50 = data & NR50_WRITE_MASK; break;
     case NR51_REG: registers.NR51 = data & NR51_WRITE_MASK; break;
     case NR52_REG: registers.NR52 = data & NR52_WRITE_MASK; break;
+    default:       LogWarn("APU") << "Write to unknown register: " << as_hex(loc); break;
     }
 }
 

@@ -67,7 +67,6 @@ struct APUChannel {
     u16  timer;
 
     void init_timer(u16 raw_freq) {
-        DebugCheck(channel_id == ChannelId::CHANNEL_4) << "init_timer should not be called for channel 4";
         DebugCheck(raw_freq < 2048) << "Frequency out of range";
 
         this->timer = 2048 - raw_freq;
@@ -125,12 +124,66 @@ private:
     struct Channel1: public APUChannel {
         Channel1() :
             APUChannel(ChannelId::CHANNEL_1) { }
+
+        void init_timer() { this->timer = 2048 - this->freq_shadow; }
+
+        u8   sweep_counter;
+        bool sweep_enabled;
+
+        u16  freq_shadow;
+        u8   sweep_pace;
+        bool sweep_dir;
+        u8   sweep_shift_amt;
+
+        void reset_freq_sweep(u16 raw_freq) {
+            LogDebug("APU") << "Resetting freq sweep: pace=" << (int)sweep_pace
+                            << " dir=" << (this->sweep_dir ? "decrease" : "increase")
+                            << " shift=" << (int)sweep_shift_amt;
+            freq_shadow   = raw_freq;
+            sweep_enabled = sweep_pace > 0 || sweep_shift_amt > 0;
+            sweep_counter = 0;
+
+            if(sweep_shift_amt > 0) {
+                if(calc_sweep_freq() > 0x7FF) {
+                    enabled = false;
+                }
+            }
+        }
+
+        u16 calc_sweep_freq() const {
+            u16 delta = (this->freq_shadow >> this->sweep_shift_amt) * (this->sweep_dir ? -1 : 1);
+            return this->freq_shadow + delta;
+        }
+
+        void clock_freq_sweep() {
+            if(!sweep_enabled || sweep_pace <= 0) {
+                return;
+            }
+
+            if(sweep_counter == 0) {
+                sweep_counter = sweep_pace;
+
+                u16 new_freq  = calc_sweep_freq();
+
+                if(new_freq <= 0x7FF && sweep_shift_amt > 0) {
+                    LogDebug("APU") << "Applying freq sweep: old_freq=" << this->freq_shadow
+                                    << " new_freq=" << new_freq;
+                    this->timer = 2048 - (this->freq_shadow = new_freq);
+                    if(calc_sweep_freq() > 0x7FF) {
+                        LogDebug("APU") << "Disabling channel 1 due to freq overflow on 2nd calc";
+                        enabled = false;
+                    }
+                }
+            } else {
+                sweep_counter--;
+            }
+        }
     } channel_1;
 
 #define reg(X) (registers.X)
-    inline u8   ch1_sweep_rt() { return (reg(NR10) >> 4) & 7; }
+    inline u8   ch1_sweep_pace() { return (reg(NR10) >> 4) & 7; }
     inline u8   ch1_sweep_dir() { return Bit::test(reg(NR10), 3); }
-    inline u8   ch1_sweep_shft_amt() { return reg(NR10) & 3; }
+    inline u8   ch1_sweep_step() { return reg(NR10) & 7; }
 
     inline u8   ch1_wav_patt_duty() { return reg(NR11) >> 6; }
     inline u8   ch1_snd_len() { return reg(NR11) & 0x1F; }
@@ -139,7 +192,7 @@ private:
     inline u8   ch1_env_dir() { return Bit::test(reg(NR12), 3); }
     inline u8   ch1_env_swp_prd() { return reg(NR12) & 0x7; }
 
-    inline u16  ch1_freq() { return reg(NR13) | ((u16)(reg(NR14) & 0x7) << 8); }
+    inline u16  ch1_period() { return reg(NR13) | ((u16)(reg(NR14) & 0x7) << 8); }
 
     inline bool ch1_len_cntr_en() { return Bit::test(reg(NR14), 6); }
 #undef reg
@@ -160,7 +213,7 @@ private:
     inline u8  ch2_env_dir() { return Bit::test(reg(NR22), 3); }
     inline u8  ch2_env_swp_prd() { return reg(NR22) & 0x7; }
 
-    inline u16 ch2_freq() { return reg(NR23) | ((u16)(reg(NR24) & 0x7) << 8); }
+    inline u16 ch2_period() { return reg(NR23) | ((u16)(reg(NR24) & 0x7) << 8); }
 
     inline u8  ch2_len_cntr_en() { return Bit::test(reg(NR24), 6); }
 #undef reg
@@ -183,7 +236,7 @@ private:
 
     inline u8   ch3_vol_shift() { return (reg(NR32) >> 5) & 3; }
 
-    inline u16  ch3_freq() { return reg(NR33) | ((u16)(reg(NR34) & 0x7) << 8); }
+    inline u16  ch3_period() { return reg(NR33) | ((u16)(reg(NR34) & 0x7) << 8); }
 
     inline bool ch3_len_cntr_en() { return Bit::test(reg(NR34), 6); }
 #undef reg
@@ -296,8 +349,6 @@ private:
 
     void timer_clock(ChannelId chan);
     void length_counter_clock(ChannelId chan);
-    void freq_sweep_clock();
-    void freq_sweep_reset();
     void vol_env_clock(ChannelId chan);
     void trigger(ChannelId chan);
 };
