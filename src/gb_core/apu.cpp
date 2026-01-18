@@ -406,7 +406,7 @@ void APU::write_wavram(u8 loc, u8 data) {
     DebugCheck(loc < WAVRAM_LEN) << "Tried to write from WAVRAM out of bounds";
 
     if(channel_3.r_mstr_en()) {
-        LogDebug("APU") << "Tried to write to WAVRAM while channel 3 is enabled";
+        LogWarn("APU") << "Tried to write to WAVRAM while channel 3 is enabled";
         return;
     }
 

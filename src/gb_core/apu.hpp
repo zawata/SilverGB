@@ -156,9 +156,6 @@ private:
         u8   sweep_shift_amt;
 
         void reset_freq_sweep() {
-            LogDebug("APU") << "Resetting freq sweep: pace=" << (int)sweep_pace
-                            << " dir=" << (this->sweep_dir ? "decrease" : "increase")
-                            << " shift=" << (int)sweep_shift_amt;
             freq_shadow   = r_period();
             sweep_enabled = sweep_pace > 0 || sweep_shift_amt > 0;
             sweep_counter = 0;
@@ -186,11 +183,8 @@ private:
                 u16 new_freq  = calc_sweep_freq();
 
                 if(new_freq <= 0x7FF && sweep_shift_amt > 0) {
-                    LogDebug("APU") << "Applying freq sweep: old_freq=" << this->freq_shadow
-                                    << " new_freq=" << new_freq;
                     this->timer = 2048 - (this->freq_shadow = new_freq);
                     if(calc_sweep_freq() > 0x7FF) {
-                        LogDebug("APU") << "Disabling channel 1 due to freq overflow on 2nd calc";
                         enabled = false;
                     }
                 }
