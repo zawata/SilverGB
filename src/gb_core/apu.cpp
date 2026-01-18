@@ -177,6 +177,28 @@ void APU::timer_clock(ChannelId chan) {
             channel_2.timer--;
         }
         break;
+
+    case CHANNEL_3:
+        if(channel_3.timer == 0) {
+            channel_3.init_timer();
+
+            channel_3.wave_pos++;
+            channel_3.wave_pos %= 32;
+
+            auto low_bit         = channel_3.wave_pos & 1;
+            channel_3.volume_out = channel_3.wav_ram[channel_3.wave_pos >> 1] >> (low_bit ? 0 : 4) & 0xF;
+
+            switch(channel_3.r_vol_shift()) {
+            case 0: channel_3.volume_out = 0; break;
+            case 1: channel_3.volume_out >>= 0; break;
+            case 2: channel_3.volume_out >>= 1; break;
+            case 3: channel_3.volume_out >>= 2; break;
+            }
+        } else {
+            channel_3.timer--;
+        }
+        break;
+
     case CHANNEL_4:
         if(channel_4.timer == 0) {
             channel_4.init_timer();
@@ -383,6 +405,10 @@ u8 APU::read_wavram(u8 loc) {
 void APU::write_wavram(u8 loc, u8 data) {
     DebugCheck(loc < WAVRAM_LEN) << "Tried to write from WAVRAM out of bounds";
 
-    wav_ram[loc] = data;
+    if(channel_3.r_mstr_en()) {
+        LogDebug("APU") << "Tried to write to WAVRAM while channel 3 is enabled";
+        return;
+    }
+
     channel_3.wav_ram[loc] = data;
 }
