@@ -3,16 +3,16 @@
 // Prevent wxWidgets from including system GL headers
 #define __WXGLCANVAS_H_BASE__
 
-#include <cstdint>
-#include <vector>
 #include <wx/glcanvas.h>
 #include <wx/wx.h>
+
+#include "util/types/pixel.hpp"
 
 namespace Silver::Views {
 
     /// Emulator display view - passive component for rendering frame buffer
     /// Follows MVP pattern: only presentation logic, no business logic
-    class EmulatorView: public wxFrame {
+    class EmulatorView: public wxGLCanvas {
     public:
         EmulatorView(wxWindow *parent, uint32_t width, uint32_t height);
         virtual ~EmulatorView();
@@ -27,12 +27,11 @@ namespace Silver::Views {
         void                 initGL();
         void                 renderFrame();
 
-        wxGLCanvas          *canvas_;
-
         uint32_t             width_;
         uint32_t             height_;
         float                scale_;
-        std::vector<uint8_t> frameBuffer_;
+        std::vector<Silver::Pixel> frameBuffer_;
+        std::vector<uint8_t> encodedBuffer_;
         bool                 hasData_;
 
         wxGLContext         *glContext_;

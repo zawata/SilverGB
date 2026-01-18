@@ -5,13 +5,11 @@
 
 #include "util/log.hpp"
 
-#include "primitives.hpp"
-
 template<typename T>
 class CircularQueue {
 public:
-    CircularQueue<T>(size_t size);
-    ~CircularQueue<T>();
+    CircularQueue(size_t size);
+    ~CircularQueue();
 
     bool     enqueue(T const &elem);
     bool     dequeue(T &elem);

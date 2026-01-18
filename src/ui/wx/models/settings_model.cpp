@@ -24,7 +24,6 @@ namespace Silver::Models {
         filter(Filter::None),
         audio_volume(0.8f),
         audio_enabled(true),
-        audio_device(""),
         disabled_channels(),
         button_mappings(defaultButtonMappings()),
         recent_files(),
@@ -153,16 +152,19 @@ namespace Silver::Models {
                 std::vector<InputMapping> modelMappings;
                 for(const auto &cfgMap : binding.mappings) {
                     DeviceType dt = DeviceType::Keyboard;
-                    if (cfgMap.type == 1) dt = DeviceType::GamepadButton;
-                    else if (cfgMap.type == 2) dt = DeviceType::GamepadAxis;
-                    else if (cfgMap.type == 3) dt = DeviceType::GamepadHat;
-                    
+                    if(cfgMap.type == 1) {
+                        dt = DeviceType::GamepadButton;
+                    } else if(cfgMap.type == 2) {
+                        dt = DeviceType::GamepadAxis;
+                    } else if(cfgMap.type == 3) {
+                        dt = DeviceType::GamepadHat;
+                    }
+
                     InputMapping im {
                         .device_type = dt,
                         .input_code  = (uint32_t)cfgMap.code,
                         .extra_code  = (int32_t)cfgMap.extra,
-                        .device_guid = cfgMap.guid
-                    };
+                        .device_guid = cfgMap.guid};
                     modelMappings.push_back(im);
                 }
                 button_mappings[btn] = modelMappings;
@@ -210,23 +212,26 @@ namespace Silver::Models {
             for(const auto &[btn, mappings] : button_mappings) {
                 std::string                      name = buttonToString(btn);
                 std::vector<Config_InputMapping> cfgMappings;
-                
+
                 // Sort mappings for stable output (using a local copy since this method is const)
-                std::vector<InputMapping> sortedMappings = mappings;
+                std::vector<InputMapping>        sortedMappings = mappings;
                 std::sort(sortedMappings.begin(), sortedMappings.end());
-                
+
                 for(const auto &im : sortedMappings) {
                     int type = 0;
-                    if (im.device_type == DeviceType::GamepadButton) type = 1;
-                    else if (im.device_type == DeviceType::GamepadAxis) type = 2;
-                    else if (im.device_type == DeviceType::GamepadHat) type = 3;
-                    
+                    if(im.device_type == DeviceType::GamepadButton) {
+                        type = 1;
+                    } else if(im.device_type == DeviceType::GamepadAxis) {
+                        type = 2;
+                    } else if(im.device_type == DeviceType::GamepadHat) {
+                        type = 3;
+                    }
+
                     Config_InputMapping cm {
                         .type  = type,
                         .code  = (int64_t)im.input_code,
                         .extra = (int)im.extra_code,
-                        .guid  = im.device_guid
-                    };
+                        .guid  = im.device_guid};
                     cfgMappings.push_back(cm);
                 }
                 input.bindings.push_back({name, cfgMappings});
@@ -267,7 +272,8 @@ namespace Silver::Models {
                         inputManager->mapButton(Input::makeGamepadButtonInput(id, (int)im.input_code), btn);
                     } else if(im.device_type == DeviceType::GamepadAxis) {
                         inputManager->mapButton(
-                                Input::makeGamepadAxisInput(id, (int)im.input_code, (Input::AxisDirection)im.extra_code),
+                                Input::makeGamepadAxisInput(
+                                        id, (int)im.input_code, (Input::AxisDirection)im.extra_code),
                                 btn);
                     } else if(im.device_type == DeviceType::GamepadHat) {
                         inputManager->mapButton(

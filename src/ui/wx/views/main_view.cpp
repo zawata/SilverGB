@@ -78,13 +78,23 @@ namespace Silver::Views {
     }
 
     void MainView::createMainPanel() {
-        mainPanel_        = new wxPanel(this, wxID_ANY);
+        mainPanel_    = new wxPanel(this, wxID_ANY);
 
         // Create emulator view (160x144 for Game Boy resolution)
-        emulatorView_     = new EmulatorView(mainPanel_, 160, 144);
+        emulatorView_ = new EmulatorView(mainPanel_, 160, 144);
+
+        // Forward key events from emulator view to main frame to ensure MainPresenter receives them
+        emulatorView_->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &event) {
+            event.ResumePropagation(wxEVENT_PROPAGATE_MAX);
+            event.Skip();
+        });
+        emulatorView_->Bind(wxEVT_KEY_UP, [this](wxKeyEvent &event) {
+            event.ResumePropagation(wxEVENT_PROPAGATE_MAX);
+            event.Skip();
+        });
 
         // Simple layout - emulator view fills the panel
-        wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
+        auto *sizer   = new wxBoxSizer(wxVERTICAL);
         sizer->Add(emulatorView_, 1, wxEXPAND | wxALL, 0);
         mainPanel_->SetSizer(sizer);
     }

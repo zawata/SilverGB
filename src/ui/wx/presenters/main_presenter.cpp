@@ -124,6 +124,10 @@ namespace Silver::Presenters {
     }
 
     void MainPresenter::onMenuSettings(wxCommandEvent &event) {
+        bool wasRunning = model_->emulator.isRunning() && !model_->emulator.isPaused();
+        if(wasRunning) {
+            model_->emulator.pause();
+        }
 
         // Create settings presenter with reference to our app model
         SettingsPresenter settingsPresenter(*model_, view_);
@@ -133,6 +137,10 @@ namespace Silver::Presenters {
             // Settings have been updated in model_->settings
             // We could update the main view here if needed
             updateView();
+        }
+
+        if(wasRunning) {
+            model_->emulator.resume();
         }
     }
 
@@ -204,7 +212,7 @@ namespace Silver::Presenters {
     void        MainPresenter::onIdle(wxIdleEvent &event) {
         auto idleTimeStart = std::chrono::steady_clock::now();
 
-        if(idleTimeStart - lastIdleTime >= std::chrono::milliseconds(16)) {
+        if(idleTimeStart - lastIdleTime >= std::chrono::milliseconds(16) && false) {
             LogWarn("MainPresenter")
                     << "Idle handler took too long to start: "
                     << std::chrono::duration_cast<std::chrono::milliseconds>(idleTimeStart - lastIdleTime).count()
@@ -226,6 +234,9 @@ namespace Silver::Presenters {
                 // Accumulator loop: catch up if we fell behind, but limit to 5 frames to prevent spiral of death
                 int frames_simulated = 0;
                 while(elapsed >= 16666 && frames_simulated < 5) {
+                    Joypad::button_states_t buttonStates {};
+                    model_->inputManager->getButtonStates(buttonStates);
+                    model_->emulator.core()->set_input_state(buttonStates);
                     model_->emulator.update();
                     elapsed -= 16666;
                     lastFrameTime_ += std::chrono::microseconds(16666);
