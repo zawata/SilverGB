@@ -19,6 +19,7 @@ namespace Silver::Views {
         dpadList_(nullptr),
         actionList_(nullptr),
         inputInstructionLabel_(nullptr),
+        recordingHintLabel_(nullptr),
         audioDeviceChoice_(nullptr),
         volumeSlider_(nullptr),
         channel1Check_(nullptr),
@@ -98,8 +99,13 @@ namespace Silver::Views {
 
         // Instruction label
         inputInstructionLabel_ = new wxStaticText(
-                inputPanel_, wxID_ANY, "Select a button from the list or image to change its binding.");
-        sizer->Add(inputInstructionLabel_, 0, wxALL, 10);
+                inputPanel_, wxID_ANY, "Select a button to change its binding.");
+        sizer->Add(inputInstructionLabel_, 0, wxALL, 2);
+
+        recordingHintLabel_ = new wxStaticText(
+                inputPanel_, wxID_ANY, "Press Escape to cancel recording. Press Delete to clear binding.");
+        recordingHintLabel_->Hide();
+        sizer->Add(recordingHintLabel_, 0, wxALL, 2);
 
         // Game Boy input widget (Top)
         inputWidget_ = new Widgets::GameBoyInputWidget(inputPanel_);

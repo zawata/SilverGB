@@ -57,6 +57,13 @@ struct SDLGamepad: virtual public Silver::Gamepad {
         str           = std::string {c};
     }
 
+    std::string getGuid() override {
+        SDL_GUID guid = SDL_GetJoystickGUID(this->dev);
+        char     guidStr[33];
+        SDL_GUIDToString(guid, guidStr, sizeof(guidStr));
+        return std::string(guidStr);
+    }
+
     u16 getVendorId() override { return SDL_GetJoystickVendor(this->dev); }
 
     u16 getProductId() override { return SDL_GetJoystickProduct(this->dev); }
@@ -200,6 +207,24 @@ void Silver::GamepadManager::processEvent(void *eventPtr, const std::shared_ptr<
         // case SDL_JOYBALLMOTION:
         // case SDL_JOYBATTERYUPDATED:
     }
+}
+
+std::string Silver::GamepadManager::getGuidForId(Silver::Gamepad::UniqueId uniqueId) {
+    for(const auto &dev : devices) {
+        if(dev->getUniqueId() == uniqueId) {
+            return dev->getGuid();
+        }
+    }
+    return "";
+}
+
+std::optional<Silver::Gamepad::UniqueId> Silver::GamepadManager::getIdForGuid(const std::string &guid) {
+    for(const auto &dev : devices) {
+        if(dev->getGuid() == guid) {
+            return dev->getUniqueId();
+        }
+    }
+    return std::nullopt;
 }
 
 void Silver::GamepadManager::addDevice(Silver::Gamepad::UniqueId deviceId) {

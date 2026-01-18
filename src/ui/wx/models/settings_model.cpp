@@ -35,28 +35,28 @@ namespace Silver::Models {
 
         // Default keyboard mappings
         mappings[Input::Button::A] = {
-            InputMapping {DeviceType::Keyboard, static_cast<uint32_t>('Z')}
+            InputMapping {DeviceType::Keyboard, static_cast<uint32_t>('Z'), 0, ""}
         };
         mappings[Input::Button::B] = {
-            InputMapping {DeviceType::Keyboard, static_cast<uint32_t>('X')}
+            InputMapping {DeviceType::Keyboard, static_cast<uint32_t>('X'), 0, ""}
         };
         mappings[Input::Button::Start] = {
-            InputMapping {DeviceType::Keyboard, 13}  // Enter (VK_RETURN often 13)
+            InputMapping {DeviceType::Keyboard, 13, 0, ""}  // Enter (VK_RETURN often 13)
         };
         mappings[Input::Button::Select] = {
-            InputMapping {DeviceType::Keyboard, 8}  // Backspace (VK_BACK often 8)
+            InputMapping {DeviceType::Keyboard, 8, 0, ""}  // Backspace (VK_BACK often 8)
         };
         mappings[Input::Button::Up] = {
-            InputMapping {DeviceType::Keyboard, 315}  // Up arrow (WxWidgets WXK_UP)
+            InputMapping {DeviceType::Keyboard, 315, 0, ""}  // Up arrow (WxWidgets WXK_UP)
         };
         mappings[Input::Button::Down] = {
-            InputMapping {DeviceType::Keyboard, 317}  // Down arrow (WXK_DOWN)
+            InputMapping {DeviceType::Keyboard, 317, 0, ""}  // Down arrow (WXK_DOWN)
         };
         mappings[Input::Button::Left] = {
-            InputMapping {DeviceType::Keyboard, 314}  // Left arrow (WXK_LEFT)
+            InputMapping {DeviceType::Keyboard, 314, 0, ""}  // Left arrow (WXK_LEFT)
         };
         mappings[Input::Button::Right] = {
-            InputMapping {DeviceType::Keyboard, 316}  // Right arrow (WXK_RIGHT)
+            InputMapping {DeviceType::Keyboard, 316, 0, ""}  // Right arrow (WXK_RIGHT)
         };
 
         return mappings;
@@ -148,13 +148,21 @@ namespace Silver::Models {
             // Input
             auto input    = j.value("input", Config_InputSettings {});
             button_mappings.clear();
-            for(const auto &[name, mappings] : input.bindings) {
-                Input::Button             btn = stringToButton(name);
+            for(const auto &binding : input.bindings) {
+                Input::Button             btn = stringToButton(binding.name);
                 std::vector<InputMapping> modelMappings;
-                for(const auto &cfgMap : mappings) {
+                for(const auto &cfgMap : binding.mappings) {
+                    DeviceType dt = DeviceType::Keyboard;
+                    if (cfgMap.type == 1) dt = DeviceType::GamepadButton;
+                    else if (cfgMap.type == 2) dt = DeviceType::GamepadAxis;
+                    else if (cfgMap.type == 3) dt = DeviceType::GamepadHat;
+                    
                     InputMapping im {
-                        .device_type = (cfgMap.type == 0) ? DeviceType::Keyboard : DeviceType::Gamepad,
-                        .input_code  = (uint32_t)cfgMap.code};
+                        .device_type = dt,
+                        .input_code  = (uint32_t)cfgMap.code,
+                        .extra_code  = (int32_t)cfgMap.extra,
+                        .device_guid = cfgMap.guid
+                    };
                     modelMappings.push_back(im);
                 }
                 button_mappings[btn] = modelMappings;
@@ -166,6 +174,8 @@ namespace Silver::Models {
         } catch(...) {
             return false;
         }
+
+        LogInfo("SettingsModel") << "Loaded settings from file: " << path;
 
         return true;
     }
@@ -200,15 +210,26 @@ namespace Silver::Models {
             for(const auto &[btn, mappings] : button_mappings) {
                 std::string                      name = buttonToString(btn);
                 std::vector<Config_InputMapping> cfgMappings;
-                for(const auto &im : mappings) {
+                
+                // Sort mappings for stable output (using a local copy since this method is const)
+                std::vector<InputMapping> sortedMappings = mappings;
+                std::sort(sortedMappings.begin(), sortedMappings.end());
+                
+                for(const auto &im : sortedMappings) {
+                    int type = 0;
+                    if (im.device_type == DeviceType::GamepadButton) type = 1;
+                    else if (im.device_type == DeviceType::GamepadAxis) type = 2;
+                    else if (im.device_type == DeviceType::GamepadHat) type = 3;
+                    
                     Config_InputMapping cm {
-                        .type  = (im.device_type == DeviceType::Keyboard) ? 0 : 1,
-                        .code  = (int)im.input_code,
-                        .extra = 0 // Not used yet
+                        .type  = type,
+                        .code  = (int64_t)im.input_code,
+                        .extra = (int)im.extra_code,
+                        .guid  = im.device_guid
                     };
                     cfgMappings.push_back(cm);
                 }
-                input.bindings[name] = cfgMappings;
+                input.bindings.push_back({name, cfgMappings});
             }
             j["input"] = input;
 
@@ -217,10 +238,13 @@ namespace Silver::Models {
         } catch(...) {
             return false;
         }
+
+        LogInfo("SettingsModel") << "Saved settings to file: " << path;
         return true;
     }
 
-    void SettingsModel::populateInputManager(std::shared_ptr<Input::InputManager> &inputManager) const {
+    void SettingsModel::populateInputManager(
+            std::shared_ptr<Input::InputManager> &inputManager, std::shared_ptr<GamepadManager> gamepadManager) const {
         inputManager->clear();
 
         for(const auto &[btn, mappings] : button_mappings) {
@@ -231,15 +255,32 @@ namespace Silver::Models {
             for(const auto &im : mappings) {
                 if(im.device_type == DeviceType::Keyboard) {
                     inputManager->mapButton(Input::makeKeyboardInput((int)im.input_code), btn);
-                } else {
-                    // Assuming Gamepad Button for now
-                    inputManager->mapButton(Input::makeGamepadButtonInput(0, (int)im.input_code), btn);
+                } else if(gamepadManager) {
+                    // Resolve GUID to ID
+                    auto deviceId = gamepadManager->getIdForGuid(im.device_guid);
+                    if(!deviceId.has_value()) {
+                        continue;
+                    }
+                    int id = deviceId.value();
+
+                    if(im.device_type == DeviceType::GamepadButton) {
+                        inputManager->mapButton(Input::makeGamepadButtonInput(id, (int)im.input_code), btn);
+                    } else if(im.device_type == DeviceType::GamepadAxis) {
+                        inputManager->mapButton(
+                                Input::makeGamepadAxisInput(id, (int)im.input_code, (Input::AxisDirection)im.extra_code),
+                                btn);
+                    } else if(im.device_type == DeviceType::GamepadHat) {
+                        inputManager->mapButton(
+                                Input::makeGamepadHatInput(id, (int)im.input_code, (Input::HatDirection)im.extra_code),
+                                btn);
+                    }
                 }
             }
         }
     }
 
-    void SettingsModel::updateFromInputManager(std::shared_ptr<Input::InputManager> &inputManager) {
+    void SettingsModel::updateFromInputManager(
+            std::shared_ptr<Input::InputManager> &inputManager, std::shared_ptr<GamepadManager> gamepadManager) {
         button_mappings.clear();
 
         std::vector<Input::Button> buttons
@@ -258,12 +299,35 @@ namespace Silver::Models {
             std::vector<InputMapping> mappings;
             for(const auto &input : inputs) {
                 if(input.isKeyboard()) {
-                    InputMapping im {.device_type = DeviceType::Keyboard, .input_code = (uint32_t)input.inputIdx()};
+                    InputMapping im {
+                        .device_type = DeviceType::Keyboard,
+                        .input_code  = (uint32_t)input.inputIdx(),
+                        .extra_code  = 0,
+                        .device_guid = ""};
                     mappings.push_back(im);
-                } else if(input.isGamepad()) {
-                    // Only map simpler gamepad button inputs back for now to match existing persistence schema
-                    if(input.gamepadType() == Input::GamepadInputType::Button) {
-                        InputMapping im {.device_type = DeviceType::Gamepad, .input_code = (uint32_t)input.inputIdx()};
+                } else if(input.isGamepad() && gamepadManager) {
+                    std::string guid = gamepadManager->getGuidForId(input.deviceIdx());
+                    auto        type = input.gamepadType();
+                    if(type == Input::GamepadInputType::Button) {
+                        InputMapping im {
+                            .device_type = DeviceType::GamepadButton,
+                            .input_code  = (uint32_t)input.inputIdx(),
+                            .extra_code  = 0,
+                            .device_guid = guid};
+                        mappings.push_back(im);
+                    } else if(type == Input::GamepadInputType::Axis) {
+                        InputMapping im {
+                            .device_type = DeviceType::GamepadAxis,
+                            .input_code  = (uint32_t)input.inputIdx(),
+                            .extra_code  = (int32_t)input.direction(),
+                            .device_guid = guid};
+                        mappings.push_back(im);
+                    } else if(type == Input::GamepadInputType::Hat) {
+                        InputMapping im {
+                            .device_type = DeviceType::GamepadHat,
+                            .input_code  = (uint32_t)input.inputIdx(),
+                            .extra_code  = (int32_t)input.direction(),
+                            .device_guid = guid};
                         mappings.push_back(im);
                     }
                 }

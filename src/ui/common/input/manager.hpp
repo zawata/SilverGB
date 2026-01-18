@@ -241,8 +241,6 @@ namespace Silver::Input {
         }
 
         bool sendInput(GenericInput input, bool pressed) {
-            LogDebug("InputManager") << "Received input: " << getInputDescription(input) << ", pressed: " << pressed;
-
             Button button = Button::None;
             if(isRecording()) {
                 if(!pressed) {

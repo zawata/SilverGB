@@ -65,14 +65,16 @@ namespace Silver::Models {
         std::filesystem::path settings_path = std::filesystem::path(config_path) / "settings.json";
 
         if(!std::filesystem::exists(settings_path)) {
+            LogInfo("AppModel") << "Settings file does not exist: " << settings_path.string();
+
             // Populate tracker with defaults if no file exists
-            settings.populateInputManager(inputManager);
+            settings.populateInputManager(inputManager, gamepadManager);
             return false;
         }
 
         bool result = settings.loadFromFile(settings_path.string());
         if(result) {
-            settings.populateInputManager(inputManager);
+            settings.populateInputManager(inputManager, gamepadManager);
         }
         return result;
     }

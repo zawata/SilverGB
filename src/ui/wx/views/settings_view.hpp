@@ -33,7 +33,10 @@ namespace Silver::Views {
         Widgets::GameBoyInputWidget *inputWidget() { return inputWidget_; }
         wxListCtrl                  *dpadList() { return dpadList_; }
         wxListCtrl                  *actionList() { return actionList_; }
+        wxNotebook                  *notebook() { return notebook_; }
+        wxPanel                     *inputPanel() { return inputPanel_; }
         wxStaticText                *inputInstructionLabel() { return inputInstructionLabel_; }
+        wxStaticText                *recordingHintLabel() { return recordingHintLabel_; }
         [[nodiscard]] bool           isInputTabActive() const { return inputPanel_ && inputPanel_->IsShown(); }
 
         // Audio widgets
@@ -67,6 +70,7 @@ namespace Silver::Views {
         wxListCtrl                  *dpadList_;
         wxListCtrl                  *actionList_;
         wxStaticText                *inputInstructionLabel_;
+        wxStaticText                *recordingHintLabel_;
 
         // Audio tab widgets
         wxChoice                    *audioDeviceChoice_;

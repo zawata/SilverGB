@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "ui/common/input/gamepad.hpp"
 #include "ui/common/input/manager.hpp"
 
 namespace Silver::Models {
@@ -31,16 +32,31 @@ namespace Silver::Models {
     /// Input device type
     enum class DeviceType {
         Keyboard,
-        Gamepad // Can be extended with gamepad ID if needed
+        GamepadButton,
+        GamepadAxis,
+        GamepadHat
     };
 
     /// Input mapping for a button
     struct InputMapping {
-        DeviceType device_type;
-        uint32_t   input_code; // Key code or gamepad button
+        DeviceType  device_type;
+        uint32_t    input_code; // Key code or gamepad button/axis/hat index
+        int32_t     extra_code; // Axis direction or Hat direction
+        std::string device_guid;
 
-        bool       operator== (const InputMapping &other) const {
-            return device_type == other.device_type && input_code == other.input_code;
+        bool        operator== (const InputMapping &other) const {
+            return device_type == other.device_type && input_code == other.input_code && extra_code == other.extra_code
+                   && device_guid == other.device_guid;
+        }
+
+        bool operator< (const InputMapping &other) const {
+            if(device_type != other.device_type)
+                return device_type < other.device_type;
+            if(input_code != other.input_code)
+                return input_code < other.input_code;
+            if(extra_code != other.extra_code)
+                return extra_code < other.extra_code;
+            return device_guid < other.device_guid;
         }
     };
 
@@ -79,8 +95,10 @@ namespace Silver::Models {
         void                                               addRecentFile(const std::string &path);
         bool                                               loadFromFile(const std::string &path);
         bool                                               saveToFile(const std::string &path) const;
-        void populateInputManager(std::shared_ptr<Input::InputManager> &inputManager) const;
-        void updateFromInputManager(std::shared_ptr<Input::InputManager> &inputManager);
+        void populateInputManager(
+                std::shared_ptr<Input::InputManager> &inputManager, std::shared_ptr<GamepadManager> gamepadManager) const;
+        void updateFromInputManager(
+                std::shared_ptr<Input::InputManager> &inputManager, std::shared_ptr<GamepadManager> gamepadManager);
 
     private:
         static std::map<Input::Button, std::vector<InputMapping>> defaultButtonMappings();

@@ -81,6 +81,8 @@ namespace Silver::Presenters {
         view_->dpadList()->Bind(wxEVT_KEY_UP, &SettingsPresenter::onSettingsKeyUp, this);
         view_->actionList()->Bind(wxEVT_KEY_UP, &SettingsPresenter::onSettingsKeyUp, this);
         view_->inputWidget()->Bind(wxEVT_KEY_UP, &SettingsPresenter::onSettingsKeyUp, this);
+        view_->notebook()->Bind(wxEVT_KEY_UP, &SettingsPresenter::onSettingsKeyUp, this);
+        view_->inputPanel()->Bind(wxEVT_KEY_UP, &SettingsPresenter::onSettingsKeyUp, this);
 
         view_->Bind(wxEVT_IDLE, &SettingsPresenter::onIdle, this);
 
@@ -110,7 +112,8 @@ namespace Silver::Presenters {
 
                 // Get binding from InputManager
                 wxString bindingStr;
-                auto     inputs = appModel_.inputManager->getInputsForButton(btn);
+
+                auto inputs = appModel_.inputManager->getInputsForButton(btn);
 
                 if(inputs.empty()) {
                     bindingStr = "None";
@@ -238,6 +241,13 @@ namespace Silver::Presenters {
             bool pressed = appModel_.inputManager->isButtonPressed(btn);
             view_->inputWidget()->setButtonPressed(btn, pressed);
         }
+
+        // Highlight the button currently being recorded
+        view_->inputWidget()->setSelectedButton(
+            appModel_.inputManager->isRecording() ? 
+            std::make_optional(appModel_.inputManager->getRecordingButton()) : 
+            std::nullopt
+        );
     }
 
     void SettingsPresenter::onSettingsKeyDown(wxKeyEvent &event) {
@@ -253,7 +263,12 @@ namespace Silver::Presenters {
                 return;
             } else if(event.GetKeyCode() == WXK_DELETE) {
                 // Unbind current button
-                appModel_.inputManager->eraseRecordingButton();
+                if(auto btn = appModel_.inputManager->getRecordingButton(); btn != Input::Button::None) {
+                    appModel_.inputManager->unmapButton(btn);
+                    refreshInputList();
+                    // Re-select the button in the list to keep it highlighted
+                    selectButtonInList(btn);
+                }
                 return;
             }
         }
@@ -305,7 +320,7 @@ namespace Silver::Presenters {
         view_->saveToModel(appModel_.settings);
 
         // Sync tracker back to settings model for persistence
-        appModel_.settings.updateFromInputManager(appModel_.inputManager);
+        appModel_.settings.updateFromInputManager(appModel_.inputManager, appModel_.gamepadManager);
 
         // Apply Audio Device
         if(auto audioManager = appModel_.emulator.audioManager()) {
@@ -338,7 +353,7 @@ namespace Silver::Presenters {
     void SettingsPresenter::onCancelButtonClick(wxCommandEvent &event) {
         // Revert tracker changes?
         // Tracker was modified live. If we cancel, we should probably reload settings to tracker.
-        appModel_.settings.populateInputManager(appModel_.inputManager);
+        appModel_.settings.populateInputManager(appModel_.inputManager, appModel_.gamepadManager);
         view_->EndModal(wxID_CANCEL);
     }
 
@@ -346,7 +361,7 @@ namespace Silver::Presenters {
         view_->saveToModel(appModel_.settings);
 
         // Sync tracker back to settings model for persistence
-        appModel_.settings.updateFromInputManager(appModel_.inputManager);
+        appModel_.settings.updateFromInputManager(appModel_.inputManager, appModel_.gamepadManager);
 
         // Apply Audio Device
         if(auto audioManager = appModel_.emulator.audioManager()) {
@@ -391,13 +406,18 @@ namespace Silver::Presenters {
         refreshInputList();
 
         if(event.type != Input::EventType::RecordingStopped) {
+            view_->inputInstructionLabel()->Hide();
+            view_->recordingHintLabel()->Show();
             if(event.data.recordingStarted.button != Input::Button::None) {
                 // selectButtonInList calls startRecording, but InputManager::startRecording is idempotent
                 selectButtonInList(event.data.recordingStarted.button);
             }
         } else {
+            view_->recordingHintLabel()->Hide();
+            view_->inputInstructionLabel()->Show();
             clearSelection();
         }
+        view_->inputPanel()->Layout();
     }
 
 } // namespace Silver::Presenters

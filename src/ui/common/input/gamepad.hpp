@@ -22,6 +22,7 @@ namespace Silver {
 #endif
 
         virtual void                getName(std::string &str) = 0;
+        virtual std::string         getGuid()                 = 0;
         virtual u16                 getVendorId()             = 0;
         virtual u16                 getProductId()            = 0;
         virtual UniqueId            getUniqueId()             = 0;
@@ -41,9 +42,12 @@ namespace Silver {
         GamepadManager();
         ~GamepadManager();
 
-        void getAvailableGamepads(std::vector<std::shared_ptr<Gamepad>> &vec);
-        void updateGamepads(const std::shared_ptr<Input::InputManager> &input_manager);
-        void processEvent(void *event, const std::shared_ptr<Input::InputManager> &input_manager);
+        void                        getAvailableGamepads(std::vector<std::shared_ptr<Gamepad>> &vec);
+        void                        updateGamepads(const std::shared_ptr<Input::InputManager> &input_manager);
+        void                        processEvent(void *event, const std::shared_ptr<Input::InputManager> &input_manager);
+
+        std::string                 getGuidForId(Gamepad::UniqueId uniqueId);
+        std::optional<Gamepad::UniqueId> getIdForGuid(const std::string &guid);
 
     protected:
         void addDevice(Gamepad::UniqueId uniqueId);

@@ -45,9 +45,7 @@ std::string Silver::Input::getInputDescription(const GenericInput &action) {
             ss << "Axis " << action.inputIdx() << " "
                << getAxisDirectionName(static_cast<AxisDirection>(action.direction()));
             break;
-        case GamepadInputType::Button:
-            ss << "Button " << action.inputIdx();
-            break;
+        case GamepadInputType::Button: ss << "Button " << action.inputIdx(); break;
         case GamepadInputType::Hat:
             ss << "Hat " << action.inputIdx() << " "
                << getHatDirectionName(static_cast<HatDirection>(action.direction()));

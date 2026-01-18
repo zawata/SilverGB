@@ -39,15 +39,21 @@ struct Config_AudioSettings {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_AudioSettings, enable, volume, device)
 
 struct Config_InputMapping {
-    int type;  // 0=Keyboard, 1=Gamepad
-    int code;  // scanCode or button/axis index
-    int extra; // axis/hat direction or device index
+    int         type; // 0=Keyboard, 1=Gamepad
+    int64_t     code; // scanCode or button/axis index
+    int         extra; // axis/hat direction or device index
+    std::string guid = "";
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_InputMapping, type, code, extra)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_InputMapping, type, code, extra, guid)
+
+struct Config_ButtonBinding {
+    std::string name;
+    std::vector<Config_InputMapping> mappings;
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_ButtonBinding, name, mappings)
 
 struct Config_InputSettings {
-    // Button Name -> List of Mappings
-    std::map<std::string, std::vector<Config_InputMapping>> bindings = {};
+    std::vector<Config_ButtonBinding> bindings;
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_InputSettings, bindings)
 
