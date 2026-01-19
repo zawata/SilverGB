@@ -1,5 +1,7 @@
 #include "emulator_view.hpp"
 
+#include "gb_core/core.hpp"
+
 namespace {
 #if wxCHECK_VERSION(3, 1, 0)
     wxGLAttributes getGLAttributes() {
@@ -8,40 +10,27 @@ namespace {
         return attributes;
     }
 #else
-    const int* getGLAttribList() {
-        static int attrib_list[] = {
-            WX_GL_BUFFER_SIZE, 24,
-            WX_GL_MIN_RED, 8,
-            WX_GL_MIN_GREEN, 8,
-            WX_GL_MIN_BLUE, 8,
-            WX_GL_MIN_ALPHA, 0,
-            WX_GL_DEPTH_SIZE, 24,
-            WX_GL_STENCIL_SIZE, 0,
-            WX_GL_DOUBLEBUFFER,
-            0
-        };
-        return attrib_list;
-    }
+#error "C++20 is required for this project."
 #endif
 }
 
 namespace Silver::Views {
 
-    EmulatorView::EmulatorView(wxWindow *parent, uint32_t width, uint32_t height) :
+    EmulatorView::EmulatorView(wxWindow *parent, wxSize const &core_size) :
 #if wxCHECK_VERSION(3, 1, 0)
         wxGLCanvas(parent, getGLAttributes()),
 #else
         wxGLCanvas(parent, wxID_ANY, getGLAttribList()),
 #endif
-        width_(width),
-        height_(height),
-        scale_(2.0f),
-        frameBuffer_(width * height),
-        encodedBuffer_(width * height * 4),
+        mCoreSize(core_size),
+        frameBuffer_(core_size.x * core_size.y),
+        encodedBuffer_(core_size.x * core_size.y * 4),
         hasData_(false),
         glContext_(new wxGLContext(this)),
         glInitialized_(false),
         textureId_(0) {
+        
+        mPlacementStrategy = std::make_unique<FitCenterStrategy>();
 
         Bind(wxEVT_PAINT, &EmulatorView::onPaint, this);
         Bind(wxEVT_SIZE, &EmulatorView::onSize, this);
@@ -77,34 +66,24 @@ namespace Silver::Views {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, (GLint)GL_NEAREST);
 
         // Allocate texture storage
-        glTexImage2D(GL_TEXTURE_2D, 0, (GLint)GL_RGBA, width_, height_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexImage2D(GL_TEXTURE_2D, 0, (GLint)GL_RGBA, mCoreSize.x, mCoreSize.y, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     }
 
     void EmulatorView::updateFrame(const uint8_t *pixels, size_t length) {
-        if(length != width_ * height_ * 4) {
-            wxLogWarning("Frame buffer size mismatch. Expected %u, got %zu", width_ * height_ * 4, length);
+        if(length != mCoreSize.x * mCoreSize.y * 4) {
+            wxLogWarning("Frame buffer size mismatch. Expected %u, got %zu", mCoreSize.x * mCoreSize.y * 4, length);
             return;
         }
 
-        const auto* pixelData = reinterpret_cast<const Silver::Pixel*>(pixels);
+        const auto *pixelData = reinterpret_cast<const Silver::Pixel *>(pixels);
         std::copy(pixelData, pixelData + (length / 4), frameBuffer_.begin());
         hasData_ = true;
 
         Refresh(false);
     }
 
-    void EmulatorView::setScale(float scale) {
-        if(scale < 1.0f || scale > 4.0f) {
-            wxLogWarning("Scale must be between 1.0 and 4.0");
-            return;
-        }
-
-        scale_ = scale;
-        SetSize(static_cast<int>(width_ * scale), static_cast<int>(height_ * scale));
-    }
-
     void EmulatorView::clear() {
-        std::fill(frameBuffer_.begin(), frameBuffer_.end(), Silver::Pixel{});
+        std::fill(frameBuffer_.begin(), frameBuffer_.end(), Silver::Pixel {});
         hasData_ = false;
         Refresh(false);
     }
@@ -133,9 +112,17 @@ namespace Silver::Views {
         SetCurrent(*glContext_);
 
         wxSize size = GetClientSize();
-        glViewport(0, 0, size.GetWidth(), size.GetHeight());
+        const double scaleFactor = GetContentScaleFactor();
+        glViewport(0, 0, (GLint)(size.GetWidth() * scaleFactor), (GLint)(size.GetHeight() * scaleFactor));
 
         Refresh(false);
+    }
+
+    void EmulatorView::setPlacementStrategy(std::unique_ptr<IPlacementStrategy> strategy) {
+        if(strategy) {
+            mPlacementStrategy = std::move(strategy);
+            Refresh(false);
+        }
     }
 
     void EmulatorView::renderFrame() {
@@ -161,27 +148,39 @@ namespace Silver::Views {
 
         // Encode pixels to byte stream for OpenGL
         if(encodedBuffer_.size() != frameBuffer_.size() * 4) {
-             encodedBuffer_.resize(frameBuffer_.size() * 4);
+            encodedBuffer_.resize(frameBuffer_.size() * 4);
         }
-        
+
         Silver::PixelBufferEncoder<uint8_t>::encodePixelBuffer<Silver::PixelFormat::RGBA>(
-            encodedBuffer_.data(), encodedBuffer_.size(), frameBuffer_
-        );
+                encodedBuffer_.data(), encodedBuffer_.size(), frameBuffer_);
 
         // Update texture with frame buffer data
         glBindTexture(GL_TEXTURE_2D, textureId_);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width_, height_, GL_RGBA, GL_UNSIGNED_BYTE, encodedBuffer_.data());
+        glTexSubImage2D(
+                GL_TEXTURE_2D, 0, 0, 0, mCoreSize.x, mCoreSize.y, GL_RGBA, GL_UNSIGNED_BYTE, encodedBuffer_.data());
+
+        std::array<Point<double>, 4> corners;
+        if(mPlacementStrategy) {
+            corners = mPlacementStrategy->calcQuadCorners(
+                    {static_cast<double>(GetClientSize().GetWidth()), static_cast<double>(GetClientSize().GetHeight())},
+                    {static_cast<double>(mCoreSize.x), static_cast<double>(mCoreSize.y)});
+        } else {
+            FitCenterStrategy fallback;
+            corners = fallback.calcQuadCorners(
+                    {static_cast<double>(GetClientSize().GetWidth()), static_cast<double>(GetClientSize().GetHeight())},
+                    {static_cast<double>(mCoreSize.x), static_cast<double>(mCoreSize.y)});
+        }
 
         // Draw a textured quad
         glBegin(GL_TRIANGLE_STRIP);
         glTexCoord2f(0.0f, 0.0f);
-        glVertex2f(-1.0f, 1.0f);
-        glTexCoord2f(0.0f, 1.0f);
-        glVertex2f(-1.0f, -1.0f);
+        glVertex2f((float)corners[0].x, (float)corners[0].y);
         glTexCoord2f(1.0f, 0.0f);
-        glVertex2f(1.0f, 1.0f);
+        glVertex2f((float)corners[1].x, (float)corners[1].y);
+        glTexCoord2f(0.0f, 1.0f);
+        glVertex2f((float)corners[2].x, (float)corners[2].y);
         glTexCoord2f(1.0f, 1.0f);
-        glVertex2f(1.0f, -1.0f);
+        glVertex2f((float)corners[3].x, (float)corners[3].y);
         glEnd();
 
         SwapBuffers();

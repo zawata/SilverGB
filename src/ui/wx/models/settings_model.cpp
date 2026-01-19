@@ -13,6 +13,7 @@ namespace Silver::Models {
         bios_hash(),
         device(Device::GameBoy),
         display_scale(2.0f),
+        placement(PlacementStrategy::Static),
         fullscreen(false),
         color_profile(ColorProfile::OriginalGameBoy),
         custom_palette({
@@ -136,7 +137,8 @@ namespace Silver::Models {
 
             // Display
             auto display  = j.value("display", Config_DisplaySettings {});
-            display_scale = (float)display.size;
+            display_scale = display.scale;
+            placement     = display.placement;
 
             // Audio
             auto audio    = j.value("audio", Config_AudioSettings {});
@@ -197,8 +199,9 @@ namespace Silver::Models {
 
             // Display
             Config_DisplaySettings display;
-            display.size = (unsigned int)display_scale;
-            j["display"] = display;
+            display.scale     = display_scale;
+            display.placement = placement;
+            j["display"]      = display;
 
             // Audio
             Config_AudioSettings audio;

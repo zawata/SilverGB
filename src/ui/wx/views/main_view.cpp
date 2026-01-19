@@ -81,7 +81,7 @@ namespace Silver::Views {
         mainPanel_    = new wxPanel(this, wxID_ANY);
 
         // Create emulator view (160x144 for Game Boy resolution)
-        emulatorView_ = new EmulatorView(mainPanel_, 160, 144);
+        emulatorView_ = new EmulatorView(mainPanel_, wxSize(160, 144));
 
         // Forward key events from emulator view to main frame to ensure MainPresenter receives them
         emulatorView_->Bind(wxEVT_KEY_DOWN, [this](wxKeyEvent &event) {
@@ -120,6 +120,12 @@ namespace Silver::Views {
     void MainView::clearEmulatorDisplay() {
         if(emulatorView_) {
             emulatorView_->clear();
+        }
+    }
+
+    void MainView::setPlacementStrategy(std::unique_ptr<IPlacementStrategy> strategy) {
+        if(emulatorView_) {
+            emulatorView_->setPlacementStrategy(std::move(strategy));
         }
     }
 

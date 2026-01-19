@@ -85,7 +85,10 @@ namespace Silver::Views {
         wxPanel                     *customPalettePanel_;
         Widgets::ColorPaletteWidget *paletteWidget_;
         wxChoice                    *filterChoice_;
+        wxChoice                    *placementChoice_;
+        wxStaticText                *scaleLabel_;
         wxChoice                    *scaleChoice_;
+        wxPanel                     *scalePanel_;
 
         // Dialog buttons
         wxButton                    *okButton_;

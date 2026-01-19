@@ -30,7 +30,10 @@ namespace Silver::Views {
         customPalettePanel_(nullptr),
         paletteWidget_(nullptr),
         filterChoice_(nullptr),
+        placementChoice_(nullptr),
+        scaleLabel_(nullptr),
         scaleChoice_(nullptr),
+        scalePanel_(nullptr),
         okButton_(nullptr),
         cancelButton_(nullptr),
         applyButton_(nullptr) {
@@ -268,20 +271,48 @@ namespace Silver::Views {
         filterChoice_->SetSelection(0);
         sizer->Add(filterChoice_, 0, wxEXPAND | wxALL, 5);
 
-        // Scale selection
-        auto *scaleLabel = new wxStaticText(panel, wxID_ANY, "Display Scale:");
-        sizer->Add(scaleLabel, 0, wxALL, 10);
+        // Placement Strategy
+        auto *placementLabel = new wxStaticText(panel, wxID_ANY, "Aspect Ratio:");
+        sizer->Add(placementLabel, 0, wxALL, 10);
 
-        scaleChoice_ = new wxChoice(panel, wxID_ANY);
+        placementChoice_ = new wxChoice(panel, wxID_ANY);
+        placementChoice_->Append("Static (Fixed Scale)");
+        placementChoice_->Append("Auto-Fit (Aspect Ratio)");
+        placementChoice_->Append("Stretch (Fill Window)");
+        placementChoice_->SetSelection(0);
+        sizer->Add(placementChoice_, 0, wxEXPAND | wxALL, 5);
+
+        // Scale selection (only for Static placement)
+        scalePanel_ = new wxPanel(panel, wxID_ANY);
+        auto *scaleSizer = new wxBoxSizer(wxVERTICAL);
+        
+        scaleLabel_ = new wxStaticText(scalePanel_, wxID_ANY, "Display Scale:");
+        scaleSizer->Add(scaleLabel_, 0, wxALL, 10);
+
+        scaleChoice_ = new wxChoice(scalePanel_, wxID_ANY);
         scaleChoice_->Append("1x (160x144)");
         scaleChoice_->Append("2x (320x288)");
         scaleChoice_->Append("3x (480x432)");
         scaleChoice_->Append("4x (640x576)");
+        scaleChoice_->Append("5x (800x720)");
+        scaleChoice_->Append("6x (960x864)");
         scaleChoice_->SetSelection(1); // Default to 2x
-        sizer->Add(scaleChoice_, 0, wxEXPAND | wxALL, 5);
+        scaleSizer->Add(scaleChoice_, 0, wxEXPAND | wxALL, 5);
+
+        scalePanel_->SetSizer(scaleSizer);
+        sizer->Add(scalePanel_, 0, wxEXPAND);
 
         panel->SetSizer(sizer);
         notebook->AddPage(panel, "Video", false);
+
+        // Bind events
+        placementChoice_->Bind(wxEVT_CHOICE, [this](wxCommandEvent &) {
+            bool isStatic = (placementChoice_->GetSelection() == 0);
+            scalePanel_->Show(isStatic);
+            if(scalePanel_->GetParent()) {
+                scalePanel_->GetParent()->Layout();
+            }
+        });
     }
 
     wxSizer *SettingsView::createButtonSizer() {
@@ -364,6 +395,18 @@ namespace Silver::Views {
         }
         filterChoice_->SetSelection(filterIndex);
 
+        int placementIndex = 0;
+        switch(settings.placement) {
+        case PlacementStrategy::Static:  placementIndex = 0; break;
+        case PlacementStrategy::AutoFit: placementIndex = 1; break;
+        case PlacementStrategy::Stretch: placementIndex = 2; break;
+        }
+        placementChoice_->SetSelection(placementIndex);
+
+        // Show/hide scale controls
+        bool isStatic = (settings.placement == PlacementStrategy::Static);
+        scalePanel_->Show(isStatic);
+
         int scaleIndex = 1; // Default to 2x
         if(settings.display_scale >= 0.9f && settings.display_scale <= 1.1f) {
             scaleIndex = 0;
@@ -373,6 +416,10 @@ namespace Silver::Views {
             scaleIndex = 2;
         } else if(settings.display_scale >= 3.9f && settings.display_scale <= 4.1f) {
             scaleIndex = 3;
+        } else if(settings.display_scale >= 4.9f && settings.display_scale <= 5.1f) {
+            scaleIndex = 4;
+        } else if(settings.display_scale >= 5.9f && settings.display_scale <= 6.1f) {
+            scaleIndex = 5;
         }
         scaleChoice_->SetSelection(scaleIndex);
     }
@@ -426,11 +473,20 @@ namespace Silver::Views {
         default: settings.filter = Models::Filter::None; break;
         }
 
+        switch(placementChoice_->GetSelection()) {
+        case 0:  settings.placement = PlacementStrategy::Static; break;
+        case 1:  settings.placement = PlacementStrategy::AutoFit; break;
+        case 2:  settings.placement = PlacementStrategy::Stretch; break;
+        default: settings.placement = PlacementStrategy::Static; break;
+        }
+
         switch(scaleChoice_->GetSelection()) {
         case 0:  settings.display_scale = 1.0f; break;
         case 1:  settings.display_scale = 2.0f; break;
         case 2:  settings.display_scale = 3.0f; break;
         case 3:  settings.display_scale = 4.0f; break;
+        case 4:  settings.display_scale = 5.0f; break;
+        case 5:  settings.display_scale = 6.0f; break;
         default: settings.display_scale = 2.0f; break;
         }
     }

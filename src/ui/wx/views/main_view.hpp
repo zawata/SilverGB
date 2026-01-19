@@ -1,9 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <wx/frame.h>
 #include <wx/statusbr.h>
 #include <wx/wx.h>
+
+#include "placement_strategies.hpp"
 
 namespace Silver::Views {
 
@@ -21,6 +24,7 @@ namespace Silver::Views {
         void setStatusFps(float fps);
         void updateEmulatorDisplay(const uint8_t *pixels, size_t length);
         void clearEmulatorDisplay();
+        void setPlacementStrategy(std::unique_ptr<IPlacementStrategy> strategy);
 
         // Menu item IDs (public for event binding)
         enum MenuIds {

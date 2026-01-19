@@ -45,6 +45,8 @@ namespace Silver::Presenters {
 
         void                              onIdle(wxIdleEvent &event);
 
+        void                              refreshPlacementStrategy();
+
         std::unique_ptr<Models::AppModel> model_;
         Views::MainView                  *view_; // Owned by wxWidgets
         

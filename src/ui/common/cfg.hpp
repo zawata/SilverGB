@@ -17,11 +17,25 @@ struct Config_FileSettings {
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_FileSettings, recent_dir, recent_files)
 
+enum class PlacementStrategy {
+    Static,
+    AutoFit,
+    Stretch
+};
+
+NLOHMANN_JSON_SERIALIZE_ENUM(PlacementStrategy, {
+                                                    {PlacementStrategy::Static, "static"},
+                                                    {PlacementStrategy::AutoFit, "auto_fit"},
+                                                    {PlacementStrategy::Stretch, "stretch"},
+                                                })
+
 struct Config_DisplaySettings {
     // greater than zero
-    unsigned int size = 2;
+    unsigned int      size      = 2;
+    PlacementStrategy placement = PlacementStrategy::Static;
+    float             scale     = 1.0f;
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_DisplaySettings, size)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_DisplaySettings, size, placement, scale)
 
 struct Config_EmulationSettings {
     // abs path + filename

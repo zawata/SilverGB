@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "ui/common/cfg.hpp"
 #include "ui/common/input/gamepad.hpp"
 #include "ui/common/input/manager.hpp"
 
@@ -74,6 +75,7 @@ namespace Silver::Models {
 
         // Display settings
         float                                              display_scale;
+        PlacementStrategy                                  placement;
         bool                                               fullscreen;
         ColorProfile                                       color_profile;
         std::array<Color, 4>                               custom_palette;

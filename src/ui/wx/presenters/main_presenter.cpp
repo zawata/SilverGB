@@ -32,6 +32,7 @@ namespace Silver::Presenters {
         }
 
         bindEvents();
+        refreshPlacementStrategy();
         updateView();
     }
 
@@ -136,6 +137,7 @@ namespace Silver::Presenters {
         if(settingsPresenter.showModal() == wxID_OK) {
             // Settings have been updated in model_->settings
             // We could update the main view here if needed
+            refreshPlacementStrategy();
             updateView();
         }
 
@@ -191,8 +193,9 @@ namespace Silver::Presenters {
         float scale                    = static_cast<float>(id - Views::MainView::ID_VIEW_SCALE_1X + 1);
 
         model_->settings.display_scale = scale;
+        model_->settings.placement     = PlacementStrategy::Static;
 
-        // TODO: Apply scale to emulator view
+        refreshPlacementStrategy();
     }
 
     void MainPresenter::onKeyDown(wxKeyEvent &event) {
@@ -276,4 +279,20 @@ namespace Silver::Presenters {
         }
     }
 
+    void MainPresenter::refreshPlacementStrategy() {
+        using namespace Silver::Views;
+
+        std::unique_ptr<IPlacementStrategy> strategy;
+        switch(model_->settings.placement) {
+        case PlacementStrategy::Static:
+            strategy = std::make_unique<FixedScaleStrategy>(model_->settings.display_scale);
+            break;
+        case PlacementStrategy::AutoFit: strategy = std::make_unique<FitCenterStrategy>(); break;
+        case PlacementStrategy::Stretch: strategy = std::make_unique<StretchStrategy>(); break;
+        }
+
+        if(strategy) {
+            view_->setPlacementStrategy(std::move(strategy));
+        }
+    }
 } // namespace Silver::Presenters
