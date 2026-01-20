@@ -2,6 +2,7 @@
 
 #include <bit>
 #include <cassert>
+#include <format>
 #include <nowide/iostream.hpp>
 #include <variant>
 
@@ -10,6 +11,7 @@
 
 #include "util/bit.hpp"
 #include "util/flags.hpp"
+#include "util/log.hpp"
 
 struct Registers {
     u32 low_regs[8];
@@ -25,7 +27,7 @@ struct Registers {
 #define make_reg_funcs(name, bit) \
     [[maybe_unused]] __force_inline bool get_##name() { return Bit::test(regs.cpsr, bit); } \
     [[maybe_unused]] __force_inline void set_##name() { Bit::set(&regs.cpsr, bit); } \
-    [[maybe_unused]] __force_inline void change_##name(bool state) { Bit::set_cond(regs.cpsr, bit, state); } \
+    [[maybe_unused]] __force_inline void change_##name(bool state) { Bit::set_or_reset(regs.cpsr, bit, state); } \
     [[maybe_unused]] __force_inline void reset_##name() { Bit::reset(&regs.cpsr, bit); } \
     [[maybe_unused]] __force_inline void flip_##name() { Bit::toggle(regs.cpsr, bit); };
 
@@ -68,13 +70,14 @@ enum struct OperatingMode {
     Undefined = UND,
 
     USR,
-    User = USR,                // user mode doesn't get an SPSR
+    User = USR,                                     // user mode doesn't get an SPSR
     SYS,
-    System = SYS,              // system mode uses user-mode registers
-} current_mode
-        = OperatingMode::User; // for the time being: force user mode
+    System = SYS,                                   // system mode uses user-mode registers
+};
 
-u8 getSPLRIndexForCurrentMode() {
+OperatingMode current_mode = OperatingMode::System; // for the time being: force System mode
+
+u8            getSPLRIndexForCurrentMode() {
     if(current_mode == OperatingMode::SYS) {
         // system and usr share an SP/LR register bank
         return (u8)OperatingMode::USR;
@@ -84,7 +87,7 @@ u8 getSPLRIndexForCurrentMode() {
 }
 
 u8 getSPSRIndexForCurrentMode() {
-    assert(bounded((u8)current_mode, (u8)OperatingMode::FIQ, (u8)OperatingMode::UND));
+    DebugCheck(bounded((u8)current_mode, (u8)OperatingMode::FIQ, (u8)OperatingMode::UND));
     return (u8)current_mode;
 }
 
@@ -98,9 +101,9 @@ u32 *getReg(u8 reg) {
             return &regs.hi_regs[reg - 8];
         }
     } else if(reg == 13) {
-        return &regs.lr[getSPLRIndexForCurrentMode()];
+        return &regs.sp[getSPLRIndexForCurrentMode()];
     } else if(reg == 14) {
-        return &regs.lr[getSPSRIndexForCurrentMode()];
+        return &regs.lr[getSPLRIndexForCurrentMode()];
     } else if(reg == 15) {
         return &regs.pc;
     }
@@ -188,7 +191,8 @@ void CPU::execute() {
 
     Arm::Instruction instr = Arm::DecodeArm(word);
 
-    std::cout << as_hex(word) << ": " << Arm::DisassembleArm(instr) << std::endl;
+    std::cout << std::format("{:0>8X}", regs.pc - 8) << "[" << std::format("{:0>8X}", word)
+              << "]: " << Arm::DisassembleArm(instr);
 
     const auto instructionVisitor = overloads {
         [this](Arm::Branch const &b) { branch(b); },
@@ -223,7 +227,7 @@ void CPU::execute() {
         },
         [this](Arm::BlockDataTransfer const &bdt) { block_data_transfer(bdt); },
         [this](Arm::Swap const &s) { swap(s); },
-        [this](Arm::SoftwareInterrupt const &swi) { std::cout << "Software Interrupt"; },
+        [this](Arm::SoftwareInterrupt const &swi) { software_interrupt(swi); },
         [this](Arm::Undefined const &undef) { std::cout << "Undefined Instruction"; },
         [this](Arm::CoprocessorDataOperation const &cdo) { std::cout << "Coprocessor Instructions Not Implemented"; },
         [this](Arm::CoprocessorDataTransfer const &cdt) { std::cout << "Coprocessor Instructions Not Implemented"; },
@@ -234,7 +238,59 @@ void CPU::execute() {
     std::visit<void>(instructionVisitor, instr);
 }
 
-void throw_data_abort() { nowide::cerr << "data abort" << std::endl; }
+OperatingMode getNewModeByException(ExceptionType type) { assert(false); }
+
+void          CPU::raise_exception(ExceptionType exception) {
+    u32 old_pc   = *getPC();
+    u32 old_cpsr = *getCPSR();
+
+    switch(exception) {
+    case ExceptionType::Reset:
+    case ExceptionType::SoftwareInterrupt:
+        // switch to supervisor mode
+        current_mode = OperatingMode::Supervisor;
+        break;
+    case ExceptionType::UndefinedInstruction:
+        // switch to undefined mode
+        current_mode = OperatingMode::Undefined;
+        break;
+    case ExceptionType::PrefetchAbort:
+    case ExceptionType::DataAbort:
+        // switch to abort mode
+        current_mode = OperatingMode::Abort;
+        break;
+    case ExceptionType::FIQ:
+        // switch to fast interrupt mode
+        current_mode = OperatingMode::FIQ;
+        break;
+    case ExceptionType::IRQ:
+        // switch to interrupt mode
+        current_mode = OperatingMode::IRQ;
+        break;
+    }
+
+    *getReg(14) = old_pc - getWordSize();
+    *getSPSR()  = old_cpsr;
+    *getPC()    = 4 * static_cast<u32>(exception);
+
+    LogDebug("CPU") << "Raising exception: " << static_cast<int>(exception)
+                    << ", switching to mode: " << static_cast<int>(current_mode)
+                    << ", PC set to: " << std::format("{:08X}", *getPC());
+
+    reset_thumb_mode();
+    set_irq_disable();
+
+    if(exception == ExceptionType::FIQ && exception == ExceptionType::Reset) {
+        set_fiq_disable();
+    }
+
+    // prefetch twice to re-fill the pipeline
+    io->tick();
+    prefetch();
+
+    io->tick();
+    prefetch();
+}
 
 // Instruction Timings:
 //
@@ -764,6 +820,21 @@ void CPU::swap(Arm::Swap const &i) {
     }
 }
 
+void CPU::software_interrupt(Arm::SoftwareInterrupt const &i) {
+    //           cycle|addr  |sz|rw|data   |cycle type|opcode
+    //           1     pc+2L  i  0  pc+2L   N          0
+    //           2     svc    i  0  svc     S          0
+    //           3     svc+L  i  0  svc+L   S          0
+    //                 svc+2L
+
+    // cycle 1
+    io->tick();
+    prefetch();
+    if(EvaluateCondition(i.condition)) {
+        raise_exception(ExceptionType::SoftwareInterrupt);
+    }
+}
+
 inline u32 CPU::calc_shift_operand(Arm::ShiftType shift_type, u8 amount, u8 reg_M, bool *carry_out) {
     switch(shift_type) {
     case Arm::ShiftType::LogicalLeft:
@@ -1045,7 +1116,7 @@ inline void CPU::exec_sdt_load_op(Arm::SingleDataTransfer const &i, u32 offset) 
     if(i.is_pre_idx) {
         index = calc_auto_idx(i.rN, offset, i.is_inc);
         if(!i.is_byte && (index % getWordSize()) != 0) {
-            throw_data_abort();
+            raise_exception(ExceptionType::DataAbort);
         }
         if(i.write_back) {
             *getReg(i.rN) = index;
@@ -1080,7 +1151,7 @@ inline void CPU::exec_sdt_store_op(Arm::SingleDataTransfer const &i, u32 offset)
     if(i.is_pre_idx) {
         index = calc_auto_idx(i.rN, offset, i.is_inc);
         if(!i.is_byte && (index % getWordSize()) != 0) {
-            throw_data_abort();
+            raise_exception(ExceptionType::DataAbort);
         }
         if(i.write_back) {
             *getReg(i.rN) = index;
@@ -1124,7 +1195,7 @@ inline void CPU::exec_hwsd_load_op(Arm::HalfwordDataTransfer const &i, u32 offse
     if(i.is_pre_idx) {
         index = calc_auto_idx(i.rN, offset, i.is_inc);
         if(!i.halfwords && (index % 2) != 0) {
-            throw_data_abort(); // TODO: unpredictable behavior
+            raise_exception(ExceptionType::DataAbort); // TODO: unpredictable behavior
         }
         if(i.write_back) {
             *getReg(i.rN) = index;
@@ -1160,7 +1231,7 @@ inline void CPU::exec_hwsd_store_op(Arm::HalfwordDataTransfer const &i, u32 offs
     if(i.is_pre_idx) {
         index = calc_auto_idx(i.rN, offset, i.is_inc);
         if(!i.halfwords && (index % 2) != 0) {
-            throw_data_abort(); // TODO: unpredictable behavior
+            raise_exception(ExceptionType::DataAbort); // TODO: unpredictable behavior
         }
         if(i.write_back) {
             *getReg(i.rN) = index;
@@ -1208,7 +1279,7 @@ inline void CPU::exec_bdt_store_op(Arm::BlockDataTransfer const &i) {
     }
 
     if((start_index % getWordSize()) != 0) {
-        throw_data_abort();
+        raise_exception(ExceptionType::DataAbort);
     }
 
     if(i.write_back) {
@@ -1253,7 +1324,7 @@ inline void CPU::exec_bdt_load_op(Arm::BlockDataTransfer const &i) {
     }
 
     if((start_index % getWordSize()) != 0) {
-        throw_data_abort();
+        raise_exception(ExceptionType::DataAbort);
     }
 
     if(i.write_back) {

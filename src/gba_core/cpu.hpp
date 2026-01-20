@@ -5,6 +5,16 @@
 
 #include "arm_instruction.hh"
 
+enum class ExceptionType {
+    Reset,
+    UndefinedInstruction,
+    SoftwareInterrupt,
+    PrefetchAbort,
+    DataAbort,
+    FIQ,
+    IRQ,
+};
+
 class CPU {
 public:
     CPU(IO_Bus *io, bool bootrom_enabled = false);
@@ -25,6 +35,8 @@ private:
     void    compute_flags(bool set_flags, u32 value);
     void    execute();
 
+    void    raise_exception(ExceptionType exception);
+
     u32     calc_shift_operand(Arm::ShiftType shift_type, u8 shift_amount, u8 reg_M, bool *carry_out = nullptr);
 
     bool    EvaluateCondition(Arm::Condition condition);
@@ -44,6 +56,7 @@ private:
     void    halfword_data_transfer_immediate(Arm::HalfwordDataTransfer const &i);
     void    block_data_transfer(Arm::BlockDataTransfer const &i);
     void    swap(Arm::Swap const &i);
+    void    software_interrupt(Arm::SoftwareInterrupt const &i);
 
     void    exec_dp_op(Arm::DataProcessing const &i, u32 shift_operand, bool shift_carry_out);
     void    exec_mul_op(Arm::Multiply const &i);
