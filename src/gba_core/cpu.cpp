@@ -205,8 +205,8 @@ void CPU::execute() {
             }
         },
         [this](Arm::PSRTransfer const &psr) { psr_transfer(psr); },
-        [this](Arm::Multiply const &m) { /*multiply(m);*/ },
-        [this](Arm::MultiplyLong const &ml) { /*multiply_long(ml);*/ },
+        [this](Arm::Multiply const &m) { multiply(m); },
+        [this](Arm::MultiplyLong const &ml) { multiply_long(ml); },
         [this](Arm::SingleDataTransfer const &sdt) {
             if(sdt.is_imm) {
                 single_data_transfer_immediate(sdt);
@@ -444,6 +444,60 @@ void CPU::psr_transfer(Arm::PSRTransfer const &i) {
             break;
         default: assert(false);
         }
+    }
+}
+
+void CPU::multiply(Arm::Multiply const &i) {
+    //           cycle|addr  |sz|rw|data   |cycle type|opcode
+    // multiply
+    //           1     pc+2L  i  0  pc+2L   I          0
+    //           2     pc+3L  i  0  -       I          1
+    //           *     pc+3L  i  0  -       I          1
+    //           m     pc+3L  i  0  -       I          1
+    //           m+1   pc+3L  i  0  -       S          1
+    //                 pc+3L
+
+    // multiply-accumulate
+    //           1     pc+8   2  0  pc+8    I          0
+    //           2     pc+8   2  0  -       I          1
+    //           *     pc+12  2  0  -       I          1
+    //           m     pc+12  2  0  -       I          1
+    //           m+1   pc+12  2  0  -       I          1
+    //           m+2   pc+12  2  0  -       S          1
+
+    io->tick();
+    // internal cycle, no prefetch
+    if(EvaluateCondition(i.condition)) {
+        // this will perform all the required cycles
+        exec_mul_op(i);
+    }
+}
+
+void CPU::multiply_long(Arm::MultiplyLong const &i) {
+    //           cycle|addr  |sz|rw|data   |cycle type|opcode
+    // multiply long
+    //           1     pc+8   i  0  pc+8    I          0
+    //           2     pc+8   i  0  -       I          1
+    //           *     pc+12  i  0  -       I          1
+    //           m     pc+12  i  0  -       I          1
+    //           m+1   pc+12  i  0  -       I          1
+    //           m+2   pc+12  i  0  -       I          1
+    //                 pc+12  i  0  -       S          1
+
+    // multiply-accumulate long
+    //           1     pc+8   2  0  pc+8    I          0
+    //           2     pc+8   2  0  -       I          1
+    //           *     pc+12  2  0  -       I          1
+    //           m     pc+12  2  0  -       I          1
+    //           m+1   pc+12  2  0  -       I          1
+    //           m+2   pc+12  2  0  -       I          1
+    //           m+3   pc+12  2  0  -       S          1
+
+    io->tick();
+    // internal cycle, no prefetch
+    if(EvaluateCondition(i.condition)) {
+        // this will perform all the required cycles
+        exec_mull_op(i);
     }
 }
 
@@ -898,6 +952,87 @@ inline void CPU::exec_dp_op(Arm::DataProcessing const &i, u32 shift_operand, boo
         }
         break;
     }
+    }
+}
+
+inline void CPU::exec_mul_op(Arm::Multiply const &i) {
+    u32 a = *getReg(i.rM), b = *getReg(i.rS);
+    u32 result = a * b;
+
+    for(int i = 0; i < 3; i++) {
+#define get_byte(v) (Bit::mask<u32>(0xFF << (i * 8), v) >> (i * 8))
+
+        u8 a_low = get_byte(a);
+        u8 b_low = get_byte(b);
+
+        if(!(a_low == b_low && (a_low == 0 || a_low == 0xFF))) {
+            io->tick();
+            // internal cycle, no prefetch
+        }
+#undef get_byte
+    }
+
+    if(i.accumulate) {
+        result += *getReg(i.rN);
+
+        io->tick();
+        // internal cycle, no prefetch
+    }
+
+    *getReg(i.rD) = result;
+
+    if(i.set_flags) {
+        change_cpsr_N(Bit::test(result, 31));
+        change_cpsr_Z(result == 0);
+        // C and V unaffected
+    }
+
+    io->tick();
+    // internal cycle, no prefetch
+}
+
+inline void CPU::exec_mull_op(Arm::MultiplyLong const &i) {
+    u64 a = *getReg(i.rM), b = *getReg(i.rS);
+    u64 result = static_cast<u64>(a) * static_cast<u64>(b);
+
+    io->tick();
+    // internal cycle, no prefetch
+
+    for(int i = 0; i < 3; i++) {
+#define get_byte(v) (Bit::mask<u32>(0xFF << (i * 8), v) >> (i * 8))
+
+        u8 a_low = get_byte(a);
+        u8 b_low = get_byte(b);
+
+        if(!(a_low == b_low && (a_low == 0 || a_low == 0xFF))) {
+            io->tick();
+            // internal cycle, no prefetch
+        }
+#undef get_byte
+    }
+
+    if(i.accumulate) {
+        u64 acc = (static_cast<u64>(*getReg(i.rDHi)) << 32) | static_cast<u64>(*getReg(i.rDLo));
+        result += acc;
+
+        io->tick();
+        // internal cycle, no prefetch
+    }
+
+    *getReg(i.rDLo) = static_cast<u32>(result & 0xFFFFFFFF);
+
+    io->tick();
+    // internal cycle, no prefetch
+
+    *getReg(i.rDHi) = static_cast<u32>((result >> 32) & 0xFFFFFFFF);
+
+    io->tick();
+    // internal cycle, no prefetch
+
+    if(i.set_flags) {
+        change_cpsr_N(Bit::test(result, 63));
+        change_cpsr_Z(result == 0);
+        // C and V unaffected
     }
 }
 
