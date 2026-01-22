@@ -27,9 +27,9 @@ struct Registers {
 #define make_reg_funcs(name, bit) \
     [[maybe_unused]] __force_inline bool get_##name() { return Bit::test(regs.cpsr, bit); } \
     [[maybe_unused]] __force_inline void set_##name() { Bit::set(&regs.cpsr, bit); } \
-    [[maybe_unused]] __force_inline void change_##name(bool state) { Bit::set_or_reset(regs.cpsr, bit, state); } \
+    [[maybe_unused]] __force_inline void change_##name(bool state) { Bit::set_or_reset(&regs.cpsr, bit, state); } \
     [[maybe_unused]] __force_inline void reset_##name() { Bit::reset(&regs.cpsr, bit); } \
-    [[maybe_unused]] __force_inline void flip_##name() { Bit::toggle(regs.cpsr, bit); };
+    [[maybe_unused]] __force_inline void flip_##name() { Bit::toggle(&regs.cpsr, bit); };
 
 make_reg_funcs(cpsr_N, 31);
 make_reg_funcs(cpsr_Z, 30);
@@ -605,9 +605,7 @@ void CPU::single_data_transfer_shifted_reg(Arm::SingleDataTransfer const &i) {
                 prefetch();
             }
         } else {
-            // cycle 2
-            io->tick();
-            prefetch();
+            // this will perform cycle 2
             exec_sdt_store_op(i, shift_operand);
         }
     }
@@ -654,9 +652,7 @@ void CPU::single_data_transfer_immediate(Arm::SingleDataTransfer const &i) {
                 prefetch();
             }
         } else {
-            // cycle 2
-            io->tick();
-            prefetch();
+            // this will perform cycle 2
             exec_sdt_store_op(i, i.ImmediateOperand.offset);
         }
     }
@@ -1130,7 +1126,7 @@ inline void CPU::exec_sdt_load_op(Arm::SingleDataTransfer const &i, u32 offset) 
 
     // cycle 3
     io->tick();
-    prefetch();
+    // no prefetch because io
     *getReg(i.rD) = io->read(index) & (!i.is_byte ? 0xFFFFFFFF : 0xFF);
 
     if(!i.is_pre_idx) {
@@ -1163,6 +1159,8 @@ inline void CPU::exec_sdt_store_op(Arm::SingleDataTransfer const &i, u32 offset)
         index = *getReg(i.rN);
     }
 
+    io->tick();
+    // no prefetch because io
     io->write(index, *getReg(i.rD));
 
     if(!i.is_pre_idx) {

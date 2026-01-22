@@ -149,8 +149,8 @@ CPU::registers_t CPU::getRegisters() {
 #define prepare_speed_switch() (Bit::test(io->mem->registers.KEY1, 0))
 #define exec_speed_switch() \
     do { \
-        Bit::set(io->mem->registers.KEY1, 7); \
-        Bit::reset(io->mem->registers.KEY1, 0); \
+        Bit::set(&io->mem->registers.KEY1, 7); \
+        Bit::reset(&io->mem->registers.KEY1, 0); \
     } while(0)
 #define is_double_speed() (Bit::test(io->mem->registers.KEY1, 7)) // TODO: demagic?
 

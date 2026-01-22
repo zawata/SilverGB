@@ -43,7 +43,7 @@ namespace Bit {
          * @return Bit Mask of type T
          */
         template<typename T>
-        constexpr T bit(uint i) {
+        [[nodiscard]] constexpr T bit(uint i) {
             static_assert(std::is_integral<T>::value && std::is_unsigned<T>::value);
             return static_cast<T>(1) << i;
         }
@@ -65,7 +65,7 @@ namespace Bit {
          * @return Bit Mask of type T
          */
         template<typename T>
-        constexpr T until(const uint i) {
+        [[nodiscard]] constexpr T until(const uint i) {
             return (bit<T>(i) - 1);
         }
 
@@ -76,7 +76,7 @@ namespace Bit {
          * @return Bit Mask of type T
          */
         template<typename T>
-        constexpr T until_inc(const uint i) {
+        [[nodiscard]] constexpr T until_inc(const uint i) {
             return (until<T>(i) | bit<T>(i));
         }
 
@@ -87,7 +87,7 @@ namespace Bit {
          * @return Bit Mask of type T
          */
         template<typename T>
-        constexpr T after(const uint i) {
+        [[nodiscard]] constexpr T after(const uint i) {
             return ~(until<T>(i) | bit<T>(i));
         }
 
@@ -98,7 +98,7 @@ namespace Bit {
          * @return Bit Mask of type T
          */
         template<typename T>
-        constexpr T after_inc(uint i) {
+        [[nodiscard]] constexpr T after_inc(uint i) {
             return ~(until<T>(i));
         }
 
@@ -109,7 +109,7 @@ namespace Bit {
          * @return Bit Mask of type T
          */
         template<typename T>
-        constexpr T between(uint x, uint y) {
+        [[nodiscard]] constexpr T between(uint x, uint y) {
             return until<T>(x) ^ until<T>(y);
         }
 
@@ -120,7 +120,7 @@ namespace Bit {
          * @return Bit Mask of type T
          */
         template<typename T>
-        constexpr T between_inc(uint x, uint y) {
+        [[nodiscard]] constexpr T between_inc(uint x, uint y) {
             return between<T>(x, y) | bit<T>(x) | bit<T>(y);
         }
     } // namespace Mask
@@ -133,7 +133,7 @@ namespace Bit {
      * @return
      */
     template<typename T>
-    __force_inline T mask(T m, T v) {
+    [[nodiscard]] __force_inline T mask(T m, T v) {
         return v & m;
     }
 
@@ -145,7 +145,7 @@ namespace Bit {
      * @return
      */
     template<typename T>
-    __force_inline T range(T m, T v) {
+    [[nodiscard]] __force_inline T range(T m, T v) {
         return mask(v, m) >> ctz<T>(m);
     }
 
@@ -154,7 +154,7 @@ namespace Bit {
      * @param b value
      * @return single bit value
      */
-    __force_inline uint from_bool(bool b) { return b ? 1 : 0; }
+    [[nodiscard]] __force_inline uint from_bool(bool b) { return b ? 1 : 0; }
 
     /**
      * Test bit `i` in `v`
@@ -164,7 +164,7 @@ namespace Bit {
      * @return T
      */
     template<typename T>
-    __force_inline bool test(T v, uint i) {
+    [[nodiscard]] __force_inline bool test(T v, uint i) {
         return (v & Mask::bit<T>(i)) != 0;
     }
 
@@ -187,7 +187,7 @@ namespace Bit {
      * @return T
      */
     template<typename T>
-    __force_inline T set(T v, uint i) {
+    [[nodiscard]] __force_inline T set(T v, uint i) {
         return v | Mask::bit<T>(i);
     }
 
@@ -216,7 +216,7 @@ namespace Bit {
      * @deprecated Use set_or_reset instead
      */
     template<typename T>
-    __force_inline T set_cond(T v, uint i, bool c) {
+    [[nodiscard]] __force_inline T set_cond(T v, uint i, bool c) {
         if(c) {
             return set(v, i);
         }
@@ -244,7 +244,7 @@ namespace Bit {
      * @return T
      */
     template<typename T>
-    __force_inline T reset(T v, uint i) {
+    [[nodiscard]] __force_inline T reset(T v, uint i) {
         return v & ~Mask::bit<T>(i);
     }
 
@@ -273,7 +273,7 @@ namespace Bit {
      * @return T
      */
     template<typename T>
-    __force_inline T set_or_reset(T v, uint i, bool c) {
+    [[nodiscard]] __force_inline T set_or_reset(T v, uint i, bool c) {
         if(c) {
             return set(v, i);
         }
@@ -300,7 +300,7 @@ namespace Bit {
      * @return T
      */
     template<typename T>
-    __force_inline T toggle(T v, uint i) {
+    [[nodiscard]] __force_inline T toggle(T v, uint i) {
         return v ^ Mask::bit<T>(i);
     }
 
@@ -313,7 +313,7 @@ namespace Bit {
      * @return bool
      */
     template<typename T>
-    __force_inline bool fallen(T s_old, T s_new, uint i) {
+    [[nodiscard]] __force_inline bool fallen(T s_old, T s_new, uint i) {
         return test<T>(s_old, i) && !test<T>(s_new, i);
     }
 
@@ -326,7 +326,7 @@ namespace Bit {
      * @return bool
      */
     template<typename T>
-    __force_inline bool risen(T s_old, T s_new, uint i) {
+    [[nodiscard]] __force_inline bool risen(T s_old, T s_new, uint i) {
         return !test<T>(s_old, i) && test<T>(s_new, i);
     }
 
@@ -339,7 +339,7 @@ namespace Bit {
      * @return bool
      */
     template<typename T>
-    __force_inline bool changed(T s_old, T s_new, uint i) {
+    [[nodiscard]] __force_inline bool changed(T s_old, T s_new, uint i) {
         return test<T>(s_old, i) != test<T>(s_new, i);
     }
 
@@ -352,7 +352,7 @@ namespace Bit {
      * @return sign-compressed `v`
      */
     template<typename S, typename U = typename std::make_unsigned<S>::type>
-    __force_inline U sign_compress(S v, uint i) {
+    [[nodiscard]] __force_inline U sign_compress(S v, uint i) {
         return (as_unsigned(v) - Bit::Mask::bit<U>(i)) ^ Bit::Mask::bit<U>(i);
     }
 
@@ -365,13 +365,13 @@ namespace Bit {
      * @return sign-extended `v`
      */
     template<typename U, typename S = typename std::make_signed<U>::type>
-    __force_inline S sign_extend(U reg, uint i) {
+    [[nodiscard]] __force_inline S sign_extend(U reg, uint i) {
         return as_signed((reg ^ Bit::Mask::bit<U>(i)) - Bit::Mask::bit<U>(i));
     }
 
     namespace {
         template<typename T>
-        inline uint _backup_clz(T v) {
+        [[nodiscard]] inline uint _backup_clz(T v) {
             static_assert(std::is_integral<T>::value && std::is_unsigned<T>::value);
 
             uint c = Bit::count<T>;
@@ -411,7 +411,7 @@ namespace Bit {
         }
 
         template<typename T>
-        inline uint _backup_ctz(T v) {
+        [[nodiscard]] inline uint _backup_ctz(T v) {
             uint c;
             if(v & 0x1) {
                 c = 0;
@@ -461,7 +461,7 @@ namespace Bit {
      * @return count of unset bits to the left
      */
     template<typename T>
-    inline uint clz(T v) {
+    [[nodiscard]] inline uint clz(T v) {
         static_assert(std::is_integral<T>::value && std::is_unsigned<T>::value);
 
         if(v == 0) {
@@ -504,7 +504,7 @@ namespace Bit {
      * @return count of trailing zeros
      */
     template<typename T>
-    inline uint ctz(T v) {
+    [[nodiscard]] inline uint ctz(T v) {
         static_assert(std::is_integral<T>::value && std::is_unsigned<T>::value);
 
         if(v == 0) {
@@ -547,7 +547,7 @@ namespace Bit {
      * @return `v`, byte-swapped
      */
     template<typename T>
-    __force_inline T byte_swap(T v) {
+    [[nodiscard]] __force_inline T byte_swap(T v) {
         static_assert(std::is_integral<T>::value && std::is_unsigned<T>::value && (sizeof(T) == 8 || sizeof(T) == 4));
         if constexpr(sizeof(T) == 8) {
 #if IS_GCC
@@ -579,7 +579,7 @@ namespace Bit {
          * @return `v` shifted by amt
          */
         template<typename T>
-        static __force_inline T logical_left(T v, uint amt, bool c_in, bool *c_out) {
+        [[nodiscard]] static __force_inline T logical_left(T v, uint amt, bool c_in, bool *c_out) {
             static_assert(std::is_integral<T>::value && std::is_unsigned<T>::value);
 
             static constexpr u8 bit_count = Bit::count<T>;
@@ -605,7 +605,7 @@ namespace Bit {
          * @return `v` shifted by amt
          */
         template<typename T>
-        static __force_inline T logical_right(T in, uint amt, bool *c_out) {
+        [[nodiscard]] static __force_inline T logical_right(T in, uint amt, bool *c_out) {
             static_assert(std::is_integral<T>::value && std::is_unsigned<T>::value);
 
             static constexpr u8 bit_count = Bit::count<T>;
@@ -631,7 +631,7 @@ namespace Bit {
          * @return `v` shifted by amt
          */
         template<typename T>
-        static __force_inline T arithmetic_right(T in, uint amt, bool *c_out) {
+        [[nodiscard]] static __force_inline T arithmetic_right(T in, uint amt, bool *c_out) {
             static_assert(std::is_integral<T>::value && std::is_unsigned<T>::value);
 
             if(c_out != nullptr) {
@@ -653,7 +653,7 @@ namespace Bit {
          * @return `v` shifted by amt
          */
         template<typename T>
-        static __force_inline T rotate_right(T in, uint amt, bool *c_out) {
+        [[nodiscard]] static __force_inline T rotate_right(T in, uint amt, bool *c_out) {
             static_assert(std::is_integral<T>::value && std::is_unsigned<T>::value);
 
             auto act_amt = amt % Bit::count<T>;

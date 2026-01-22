@@ -1311,7 +1311,7 @@ namespace Arm {
                 bdt.rN         = Registers::SP;
                 bdt.registers  = Bit::range<u16>(0xF, word);
                 if(set_pc_lr) {
-                    Bit::set(bdt.registers, load ? 15 : 14);
+                    Bit::set(&bdt.registers, load ? 15 : 14);
                 }
 
                 return bdt;

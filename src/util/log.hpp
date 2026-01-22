@@ -25,7 +25,7 @@ namespace Silver {
     struct Logger;
     struct LogMessageStream;
 
-    namespace {
+    namespace LogInternal {
         extern Logger *global_logger;
 
         // https://stackoverflow.com/a/46455079
@@ -126,8 +126,8 @@ namespace Silver {
         }
 
     private:
-        LogLevel   minLevel;
-        NullStream nullStream;
+        LogLevel                minLevel;
+        LogInternal::NullStream nullStream;
     };
 
     Logger &getLogger();

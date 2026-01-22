@@ -220,7 +220,7 @@ void Memory::write_reg(u8 loc, u8 data) {
     case HDMA1_REG: registers.HDMA1 = data & HDMA1_WRITE_MASK; return;
     case HDMA2_REG:
         if(data > 0xE0) {
-            Bit::reset(data, 6);
+            Bit::reset(&data, 6);
         }
         registers.HDMA2 = data & HDMA2_WRITE_MASK;
         return;
