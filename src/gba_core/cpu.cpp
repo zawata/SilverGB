@@ -449,9 +449,9 @@ void CPU::data_proc_immediate(Arm::DataProcessing const &i) {
     io->tick();
     prefetch();
     if(EvaluateCondition(i.condition)) {
-        bool shift_carry_out;
-        u32  shift_operand = Bit::ShiftWithCarry::rotate_right<u32>(
-                i.ImmediateOperand.immediate, 1 << i.ImmediateOperand.rotate, &shift_carry_out);
+        bool shift_carry_out = false;
+        u32  shift_operand   = Arm::compute_shifted_immediate(
+                i.ImmediateOperand.rotate, i.ImmediateOperand.immediate, &shift_carry_out);
         exec_dp_op(i, shift_operand, shift_carry_out);
 
         if(i.rD == Arm::Registers::PC) {
@@ -489,10 +489,11 @@ void CPU::psr_transfer(Arm::PSRTransfer const &i) {
         case Arm::PSRTransfer::Type::RegisterToPSRF:
             u32 operand;
             if(i.RegisterToPSRF.is_imm) {
-                operand = Bit::ShiftWithCarry::rotate_right<u32>(
+                bool shift_carry_out;
+                operand = Arm::compute_shifted_immediate(
+                        i.RegisterToPSRF.ImmediateOperand.rotation,
                         i.RegisterToPSRF.ImmediateOperand.value,
-                        1 << i.RegisterToPSRF.ImmediateOperand.rotation,
-                        nullptr);
+                        &shift_carry_out);
             } else {
                 operand = *getReg(i.RegisterToPSRF.RegisterOperand.rM);
             }
@@ -964,6 +965,7 @@ inline void CPU::exec_dp_op(Arm::DataProcessing const &i, u32 shift_operand, boo
     }
     case OpCode::CMP: {
         u32 alu_out = *getReg(i.rN) - shift_operand;
+
         change_cpsr_N(Bit::test(alu_out, 31));
         change_cpsr_Z(alu_out == 0);
         change_cpsr_C(!check_carry_32(*getReg(i.rN), shift_operand, *getReg(i.rN) - shift_operand));
@@ -992,10 +994,11 @@ inline void CPU::exec_dp_op(Arm::DataProcessing const &i, u32 shift_operand, boo
     }
     case OpCode::MOV: {
         *getReg(i.rN) = shift_operand;
+        *getReg(i.rD) = shift_operand;
 
         if(i.set_flags) {
-            change_cpsr_N(Bit::test(*getReg(i.rN), 31));
-            change_cpsr_Z(*getReg(i.rN) == 0);
+            change_cpsr_N(Bit::test(*getReg(i.rD), 31));
+            change_cpsr_Z(*getReg(i.rD) == 0);
             change_cpsr_C(shift_carry_out);
             // V unaffected
         }

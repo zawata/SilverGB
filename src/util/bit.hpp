@@ -1,9 +1,7 @@
 #pragma once
 
 #include <cassert>
-#include <sstream>
 #include <type_traits>
-#include <unordered_map>
 
 #if defined(__cpp_lib_bitops)
 #include <bit>
@@ -18,6 +16,8 @@
 
 #include "flags.hpp"
 #include "types/primitives.hpp"
+
+typedef unsigned int uint;
 
 namespace Bit {
     /*
@@ -585,7 +585,9 @@ namespace Bit {
             static constexpr u8 bit_count = Bit::count<T>;
 
             if(c_out != nullptr) {
-                if(amt) {
+                if(amt > bit_count) {
+                    *c_out = false;
+                } else if(amt) {
                     *c_out = Bit::test(v, bit_count - amt);
                 } else {
                     *c_out = c_in;
@@ -609,7 +611,9 @@ namespace Bit {
             static constexpr u8 bit_count = Bit::count<T>;
 
             if(c_out != nullptr) {
-                if(amt) {
+                if(amt > bit_count) {
+                    *c_out = false;
+                } else if(amt) {
                     *c_out = Bit::test(in, amt - 1);
                 } else {
                     *c_out = Bit::test(in, bit_count - 1);
@@ -652,18 +656,29 @@ namespace Bit {
         static __force_inline T rotate_right(T in, uint amt, bool *c_out) {
             static_assert(std::is_integral<T>::value && std::is_unsigned<T>::value);
 
-            // if we hit this at any point, then we'll need a safer implementation
-            assert(amt < Bit::count<T>);
+            auto act_amt = amt % Bit::count<T>;
 
             if(c_out != nullptr) {
-                if(amt) {
-                    *c_out = Bit::test(in, amt - 1);
+                if(act_amt) {
+                    *c_out = Bit::test(in, act_amt - 1);
                 } else {
                     *c_out = Bit::test(in, Bit::count<T> - 1);
                 }
             }
 
-            return (in << amt) | (in >> (-amt & (Bit::count<T> - 1)));
+#if CPP_BIT
+            return std::rotr(in, act_amt);
+#elif IS_GCC
+            if constexpr(Bit::count<T> == 32) {
+                return __builtin_rotater32(in, act_amt);
+            } else if constexpr(Bit::count<T> == 64) {
+                return __builtin_rotater64(in, act_amt);
+            } else {
+                unreachable();
+            }
+#else
+            return (in >> act_amt) | (in << (Bit::count<T> - act_amt));
+#endif
         }
     } // namespace ShiftWithCarry
 } // namespace Bit

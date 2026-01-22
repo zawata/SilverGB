@@ -1,5 +1,6 @@
 #pragma once
 
+#include <format>
 #include <string_view>
 #include <sys/types.h>
 #include <variant>
@@ -20,7 +21,7 @@ namespace Arm {
 
         explicit reg_t(u8 reg, bool high_bit = false) { v = Bit::set_cond(reg, 4, high_bit); }
 
-        operator u8 () const { return v; }
+                    operator u8() const { return v; }
 
         std::string to_string() const { return "R" + std::to_string(v); }
     };
@@ -162,6 +163,10 @@ namespace Arm {
         return shift_strings[(u8)shiftType];
     }
 
+    inline u32 compute_shifted_immediate(u8 rotate_imm, u8 immed_8, bool *shift_carry_out) {
+        return Bit::ShiftWithCarry::rotate_right<u32>((u32)immed_8, rotate_imm << 1, shift_carry_out);
+    }
+
     /**
      * Branch And Exchange
      * BX
@@ -299,7 +304,7 @@ namespace Arm {
             // From the ISA Doc:
             // The branch offset must take account of the prefetch operation, which causes the PC to be 2 words (8
             // bytes) ahead of the current instruction. account for this visually
-            ss << (offset + 8);
+            ss << "0x" << std::format("{:X}", offset + 8);
             return ss.str();
         };
 
@@ -310,7 +315,7 @@ namespace Arm {
             // From the ISA Doc:
             // The branch offset must take account of the prefetch operation, which causes the PC to be 2 words (8
             // bytes) ahead of the current instruction. account for this visually
-            ss << (offset + 4);
+            ss << "0x" << std::format("{:X}", offset + 4);
             return ss.str();
         };
     };
@@ -730,9 +735,10 @@ namespace Arm {
             }
 
             if(is_imm) {
-                // TODO: I think this is wrong
-                u16 op2 = ImmediateOperand.rotate << 8 | ImmediateOperand.immediate;
-                ss << "#" << as_hex(op2);
+                ss << "#"
+                   << std::format(
+                              "{:0>8X}",
+                              compute_shifted_immediate(ImmediateOperand.rotate, ImmediateOperand.immediate, nullptr));
             } else {
                 ss << ShiftedRegisterOperand.rM.to_string() << ", " << to_string(ShiftedRegisterOperand.shift_type)
                    << " ";
@@ -1459,7 +1465,7 @@ namespace Arm {
         std::string   Disassemble() const {
             std::stringstream ss;
             // TODO
-            ss << to_string(Mnemonic()) << to_string(condition) << " " << value;
+            ss << to_string(Mnemonic()) << to_string(condition) << " " << std::format("0x{:X}", value);
 
             return ss.str();
         }
@@ -1467,7 +1473,7 @@ namespace Arm {
         std::string DisassembleThumb() const {
             std::stringstream ss;
 
-            ss << to_string(Mnemonic()) << " " << value;
+            ss << to_string(Mnemonic()) << " " << std::format("0x{:X}", value);
             return ss.str();
         }
     };
