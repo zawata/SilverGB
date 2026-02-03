@@ -110,8 +110,17 @@ u32 *getReg(u8 reg) {
 u32 *getLR() { return getReg(13); }
 u32 *getSP() { return getReg(14); }
 u32 *getPC() { return getReg(15); }
-u32 *getCPSR() { return &regs.cpsr; }
 u32 *getSPSR() { return &regs.spsr[getSPSRIndexForCurrentMode()]; }
+
+u32  readCPSR() { return regs.cpsr; }
+void writeCPSR(u32 value) {
+    if(getCurrentMode() == OperatingMode::USR && (value & 0x1F)) {
+        LogWarn("CPU") << "Attempt to change mode from USR ignored.";
+        // In User mode, only bits 31-8 can be changed
+        value = (regs.cpsr & 0x1F) | (value & 0xFFFFFF00);
+    }
+    regs.cpsr = value;
+}
 
 CPU::CPU(IO_Bus *io, bool bootrom_enabled) :
     io(io) {
@@ -242,7 +251,7 @@ OperatingMode getNewModeByException(ExceptionType type) { assert(false); }
 
 void          CPU::raise_exception(ExceptionType exception) {
     u32 old_pc   = *getPC();
-    u32 old_cpsr = *getCPSR();
+    u32 old_cpsr = readCPSR();
 
     switch(exception) {
     case ExceptionType::Reset:
@@ -481,10 +490,18 @@ void CPU::psr_transfer(Arm::PSRTransfer const &i) {
     if(EvaluateCondition(i.condition)) {
         switch(i.type) {
         case Arm::PSRTransfer::Type::PSRToRegister:
-            *getReg(i.PSRToRegister.rD) = *(i.use_spsr ? getSPSR() : getCPSR());
+            if(i.use_spsr) {
+                *getReg(i.PSRToRegister.rD) = *getSPSR();
+            } else {
+                *getReg(i.PSRToRegister.rD) = readCPSR();
+            }
             break;
         case Arm::PSRTransfer::Type::RegisterToPSR:
-            *(i.use_spsr ? getSPSR() : getCPSR()) = *getReg(i.PSRToRegister.rD);
+            if(i.use_spsr) {
+                *getSPSR() = *getReg(i.RegisterToPSR.rM);
+            } else {
+                writeCPSR(*getReg(i.RegisterToPSR.rM));
+            }
             break;
         case Arm::PSRTransfer::Type::RegisterToPSRF:
             u32 operand;
@@ -497,7 +514,12 @@ void CPU::psr_transfer(Arm::PSRTransfer const &i) {
             } else {
                 operand = *getReg(i.RegisterToPSRF.RegisterOperand.rM);
             }
-            *(i.use_spsr ? getSPSR() : getCPSR()) |= (operand & (0xF << 28));
+
+            if(i.use_spsr) {
+                *getSPSR() |= operand & (0xF << 28);
+            } else {
+                writeCPSR(readCPSR() | (operand & (0xF << 28)));
+            }
             break;
         default: assert(false);
         }
@@ -840,8 +862,9 @@ inline u32 CPU::calc_shift_operand(Arm::ShiftType shift_type, u8 amount, u8 reg_
         return Bit::ShiftWithCarry::logical_right<u32>(*getReg(reg_M), amount, carry_out);
     case Arm::ShiftType::ArithmeticRight:
         return Bit::ShiftWithCarry::arithmetic_right<u32>(*getReg(reg_M), amount, carry_out);
-    case Arm::ShiftType::RotateRight: return Bit::ShiftWithCarry::rotate_right<u32>(*getReg(reg_M), amount, carry_out);
-    default:                          assert(false);
+    case Arm::ShiftType::RotateRight: //
+        return Bit::ShiftWithCarry::rotate_right<u32>(*getReg(reg_M), amount, carry_out);
+    default: assert(false);
     }
 }
 
@@ -1294,7 +1317,7 @@ inline void CPU::exec_bdt_store_op(Arm::BlockDataTransfer const &i) {
         }
 
         if(j == 15 && i.load_psr) {
-            *getCPSR() = *getSPSR();
+            writeCPSR(*getSPSR());
         }
 
         io->tick();
@@ -1339,7 +1362,7 @@ inline void CPU::exec_bdt_load_op(Arm::BlockDataTransfer const &i) {
         }
 
         if(j == 15 && i.load_psr) {
-            *getCPSR() = *getSPSR();
+            writeCPSR(*getSPSR());
         }
 
         io->tick();
