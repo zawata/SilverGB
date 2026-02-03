@@ -55,47 +55,43 @@ enum Size : u8 {
     Word     = 4,
 };
 
-__force_inline u32 getWordSize() { return get_thumb_mode() ? Size::Halfword : Size::Word; }
+__force_inline u32           getWordSize() { return get_thumb_mode() ? Size::Halfword : Size::Word; }
+__force_inline OperatingMode getCurrentMode() { return static_cast<OperatingMode>(regs.cpsr & 0x1F); }
+__force_inline void          setCurrentMode(OperatingMode mode) {
+    regs.cpsr = (regs.cpsr & ~0x1F) | (static_cast<u32>(mode) & 0x1F);
+}
 
-enum struct OperatingMode {
-    FIQ,
-    FastInterrupt = FIQ,
-    IRQ,
-    Interrupt = IRQ,
-    SVC,
-    Supervisor = SVC,
-    ABT,
-    Abort = ABT,
-    UND,
-    Undefined = UND,
-
-    USR,
-    User = USR,                                     // user mode doesn't get an SPSR
-    SYS,
-    System = SYS,                                   // system mode uses user-mode registers
-};
-
-OperatingMode current_mode = OperatingMode::System; // for the time being: force System mode
-
-u8            getSPLRIndexForCurrentMode() {
-    if(current_mode == OperatingMode::SYS) {
-        // system and usr share an SP/LR register bank
-        return (u8)OperatingMode::USR;
-    } else {
-        return (u8)current_mode;
+u8 getSPLRIndexForCurrentMode() {
+    switch(getCurrentMode()) {
+    case OperatingMode::USR:
+    case OperatingMode::SYS: return 0;
+    case OperatingMode::FIQ: return 1;
+    case OperatingMode::IRQ: return 2;
+    case OperatingMode::SVC: return 3;
+    case OperatingMode::ABT: return 4;
+    case OperatingMode::UND: return 5;
+    default:                 assert(false);
     }
 }
 
 u8 getSPSRIndexForCurrentMode() {
-    DebugCheck(bounded((u8)current_mode, (u8)OperatingMode::FIQ, (u8)OperatingMode::UND));
-    return (u8)current_mode;
+    DebugCheck(getCurrentMode() != OperatingMode::SYS && getCurrentMode() != OperatingMode::USR)
+            << "SPSR not available in SYS/USR mode";
+    switch(getCurrentMode()) {
+    case OperatingMode::FIQ: return 0;
+    case OperatingMode::IRQ: return 1;
+    case OperatingMode::SVC: return 2;
+    case OperatingMode::ABT: return 3;
+    case OperatingMode::UND: return 4;
+    default:                 assert(false);
+    }
 }
 
 u32 *getReg(u8 reg) {
     if(reg < 8) {
         return &regs.low_regs[reg];
     } else if(reg < 13) {
-        if(current_mode == OperatingMode::FIQ) {
+        if(getCurrentMode() == OperatingMode::FIQ) {
             return &regs.fiq_hi_regs[reg - 8];
         } else {
             return &regs.hi_regs[reg - 8];
@@ -119,6 +115,10 @@ u32 *getSPSR() { return &regs.spsr[getSPSRIndexForCurrentMode()]; }
 
 CPU::CPU(IO_Bus *io, bool bootrom_enabled) :
     io(io) {
+
+    // start in system mode
+    setCurrentMode(OperatingMode::SYS);
+
     // fill the instruction pipeline
     prefetch();
     prefetch();
@@ -248,24 +248,24 @@ void          CPU::raise_exception(ExceptionType exception) {
     case ExceptionType::Reset:
     case ExceptionType::SoftwareInterrupt:
         // switch to supervisor mode
-        current_mode = OperatingMode::Supervisor;
+        setCurrentMode(OperatingMode::SVC);
         break;
     case ExceptionType::UndefinedInstruction:
         // switch to undefined mode
-        current_mode = OperatingMode::Undefined;
+        setCurrentMode(OperatingMode::UND);
         break;
     case ExceptionType::PrefetchAbort:
     case ExceptionType::DataAbort:
         // switch to abort mode
-        current_mode = OperatingMode::Abort;
+        setCurrentMode(OperatingMode::ABT);
         break;
     case ExceptionType::FIQ:
         // switch to fast interrupt mode
-        current_mode = OperatingMode::FIQ;
+        setCurrentMode(OperatingMode::FIQ);
         break;
     case ExceptionType::IRQ:
         // switch to interrupt mode
-        current_mode = OperatingMode::IRQ;
+        setCurrentMode(OperatingMode::IRQ);
         break;
     }
 
@@ -274,7 +274,7 @@ void          CPU::raise_exception(ExceptionType exception) {
     *getPC()    = 4 * static_cast<u32>(exception);
 
     LogDebug("CPU") << "Raising exception: " << static_cast<int>(exception)
-                    << ", switching to mode: " << static_cast<int>(current_mode)
+                    << ", switching to mode: " << static_cast<int>(getCurrentMode())
                     << ", PC set to: " << std::format("{:08X}", *getPC());
 
     reset_thumb_mode();

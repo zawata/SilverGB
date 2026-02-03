@@ -15,6 +15,17 @@ enum class ExceptionType {
     IRQ,
 };
 
+enum struct OperatingMode {
+    //
+    USR = 0x10,
+    FIQ = 0x11,
+    IRQ = 0x12,
+    SVC = 0x13,
+    ABT = 0x17,
+    UND = 0x1B,
+    SYS = 0x1F
+};
+
 class CPU {
 public:
     CPU(IO_Bus *io, bool bootrom_enabled = false);
