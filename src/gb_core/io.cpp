@@ -7,6 +7,8 @@
 #include "defs.hpp"
 #include "mem.hpp"
 
+using namespace Silver::GB;
+
 #define reg(X)            (mem->registers.X)
 
 #define MODE_HBLANK       0

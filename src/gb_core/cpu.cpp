@@ -4,8 +4,11 @@
 #include "util/flags.hpp"
 #include "util/log.hpp"
 
+#include "common/core.hpp"
 #include "defs.hpp"
 #include "mem.hpp"
+
+using namespace Silver::GB;
 
 // TODO: these are good enough but to be completely accurate it can be made into
 // a function that accepts the rom to compute the values accurate to the game.

@@ -2,6 +2,8 @@
 
 #include "util/bit.hpp"
 
+using namespace Silver::GB;
+
 Joypad::Joypad(Memory *mem) :
     mem(mem) {
     read_dir_keys    = false;

@@ -11,6 +11,8 @@
 #include "defs.hpp"
 #include "mem.hpp"
 
+using namespace Silver::GB;
+
 #define reg(X)                    (mem->registers.X)
 
 #define LCDC_LCD_ENABLED_BIT      7

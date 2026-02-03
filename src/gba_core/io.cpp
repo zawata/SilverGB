@@ -7,6 +7,8 @@
 #include "util/log.hpp"
 #include "util/util.hpp"
 
+using namespace Silver::GBA;
+
 u32 read_u8_span(std::span<u8, 4> data) {
     u32 value = 0;
     for(size_t i = 0; i < 4; i++) {

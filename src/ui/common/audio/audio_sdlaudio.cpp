@@ -5,9 +5,9 @@
 #include <SDL3/SDL_init.h>
 #include <vector>
 
-#include "gb_core/core.hpp"
-
 #include "util/log.hpp"
+
+#include "common/core.hpp"
 
 // SDL Audio Spec
 static const SDL_AudioSpec desired = {
@@ -20,7 +20,7 @@ static const SDL_AudioSpec desired = {
 struct SDLAudioManagerContext {
     SDL_AudioDeviceID                        audio_device;
     SDL_AudioStream                         *audio_stream;
-    std::shared_ptr<Silver::Core>            core;
+    std::shared_ptr<Silver::IEmulatorCore>   core;
     std::vector<Silver::Audio::Frame<float>> audio_frame_buffer;
     std::vector<float>                       internal_buffer;
 };
@@ -97,7 +97,7 @@ Silver::AudioManager::~AudioManager() {
     }
 }
 
-void Silver::AudioManager::set_core(std::shared_ptr<Silver::Core> const &core) {
+void Silver::AudioManager::set_core(std::shared_ptr<Silver::IEmulatorCore> const &core) {
     if(this->core) {
         LogWarn("AudioManager/SDLAudio") << "AudioManager core is being replaced!";
     }

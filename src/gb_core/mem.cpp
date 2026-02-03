@@ -6,6 +6,8 @@
 
 #include "defs.hpp"
 
+using namespace Silver::GB;
+
 #define MODE_HBLANK   0
 #define MODE_VBLANK   1
 #define MODE_OAM      2
@@ -120,7 +122,7 @@ u8 Memory::read_reg(u8 loc) {
     case IE_REG:   return registers.IE & IE_READ_MASK;
     }
 
-    LogError("Memory") << "reg_read OOB: " << loc;
+    LogError("Memory") << "reg_read OOB: 0x" << as_hex(loc);
     return 0;
 }
 
@@ -375,11 +377,7 @@ void Memory::request_interrupt(Memory::Interrupt i) { registers.IF |= i; }
 void Memory::set_dmg_compat_mode(bool compat_mode) {
     LogDebug("Memory") << "set_dmg_compat_mode " << compat_mode;
 
-    if(compat_mode) {
-        Bit::set(&registers.KEY0, 2);
-    } else {
-        Bit::reset(&registers.KEY0, 2);
-    }
+    Bit::set_or_reset(&registers.KEY0, 2, compat_mode);
 }
 
 bool Memory::get_dmg_compat_mode() { return Bit::test(registers.KEY0, 2); }

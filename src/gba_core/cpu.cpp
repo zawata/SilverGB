@@ -3,7 +3,6 @@
 #include <bit>
 #include <cassert>
 #include <format>
-#include <nowide/iostream.hpp>
 #include <variant>
 
 #include "gba_core/arm_instruction.hh"
@@ -13,16 +12,10 @@
 #include "util/flags.hpp"
 #include "util/log.hpp"
 
-struct Registers {
-    u32 low_regs[8];
-    u32 hi_regs[5];
-    u32 fiq_hi_regs[5];
-    u32 lr[6];
-    u32 sp[6];
-    u32 pc;
-    u32 cpsr;
-    u32 spsr[5];
-} regs;
+using namespace Silver::GBA;
+
+// TODO: make not global
+Registers regs;
 
 #define make_reg_funcs(name, bit) \
     [[maybe_unused]] __force_inline bool get_##name() { return Bit::test(regs.cpsr, bit); } \
@@ -135,7 +128,28 @@ CPU::CPU(IO_Bus *io, bool bootrom_enabled) :
 
 CPU::~CPU() { }
 
-void CPU::tick() { execute(); }
+void                      CPU::tick() { execute(); }
+
+Silver::DisassemblyResult CPU::disassemble(u32 addr) {
+    // TODO: allow specifying mode
+    if(get_thumb_mode()) {
+        u16              thumb_word = io->read(addr);
+        Arm::Instruction instr      = Arm::DecodeThumb(thumb_word & 0xFFFF_u16);
+        return Silver::DisassemblyResult {.text = Arm::DisassembleThumb(instr), .size = 2};
+    } else {
+        Arm::Instruction instr = Arm::DecodeArm(io->read(addr));
+        return Silver::DisassemblyResult {.text = Arm::DisassembleArm(instr), .size = 4};
+    }
+}
+
+Registers &CPU::getRegisters(std::vector<u32> &regs, u32 &cpsr, u32 &spsr) {
+    regs.clear();
+    for(int i = 0; i < 16; i++) {
+        regs.push_back(*getReg(i));
+    }
+    cpsr = readCPSR();
+    return ::regs;
+}
 
 bool cond_equal() { return get_cpsr_Z(); }
 bool cond_not_equal() { return !cond_equal(); }

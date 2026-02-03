@@ -6,6 +6,8 @@
 
 #include "defs.hpp"
 
+using namespace Silver::GB;
+
 inline bool _duty_check(u8 duty, u8 wv_count) {
     DebugCheck(duty < 4) << "Invalid duty cycle";
 

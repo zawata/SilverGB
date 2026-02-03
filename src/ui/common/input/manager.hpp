@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "gb_core/joy.hpp"
+#include "common/core.hpp"
 
 #include "util/event_emitter.hpp"
 #include "util/log.hpp"
@@ -296,7 +296,7 @@ namespace Silver::Input {
 
         bool isButtonPressed(Button button) { return button_state[(int)button]; }
 
-        void getButtonStates(Joypad::button_states_t &button_states) {
+        void getButtonStates(Silver::JoypadState &button_states) {
             button_states.a      = isButtonPressed(Button::A);
             button_states.b      = isButtonPressed(Button::B);
             button_states.start  = isButtonPressed(Button::Start);
@@ -305,6 +305,8 @@ namespace Silver::Input {
             button_states.down   = isButtonPressed(Button::Down);
             button_states.left   = isButtonPressed(Button::Left);
             button_states.right  = isButtonPressed(Button::Right);
+            button_states.l      = false;
+            button_states.r      = false;
         }
 
     private:

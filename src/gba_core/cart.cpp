@@ -1,17 +1,18 @@
 #include "gba_core/cart.hpp"
 
 #include <cassert>
-#include <nowide/iostream.hpp>
 #include <vector>
 
-#include "util/bit.hpp"
 #include "util/file.hpp"
+#include "util/log.hpp"
 #include "util/util.hpp"
+
+using namespace Silver::GBA;
 
 /**
  * Cartridge Data
  */
-std::string get_ram_file_name(const std::string &rom_file_name) {
+static std::string get_ram_file_name(const std::string &rom_file_name) {
     std::string ram_file_name = rom_file_name;
     auto        ext           = rom_file_name.find_last_of('.') + 1;
 
@@ -23,24 +24,24 @@ std::string get_ram_file_name(const std::string &rom_file_name) {
 
 bool Cartridge::loadRAMFile(const std::string &ram_file_name, std::vector<u32> &ram_buffer) {
     if(!Silver::File::fileExists(ram_file_name)) {
-        nowide::cout << "SAV File: does not exist" << std::endl;
+        LogWarn("Cartridge") << "SAV File: does not exist";
         return false;
     }
 
     Silver::File *ram_file = Silver::File::openFile(ram_file_name);
     if(ram_file == nullptr) {
-        nowide::cout << "SAV File: could not be opened" << std::endl;
+        LogWarn("Cartridge") << "SAV File: could not be opened";
         return false;
     }
 
     // if(ram_file->getSize() != getRAMSize()) {
-    //     nowide::cout << "SAV File: incorrect size" << std::endl;
+    //     LogWarn("Cartridge") << "SAV File: incorrect size";
     //     return false;
     // }
 
     ram_file->toVector<u32>(ram_buffer);
 
-    nowide::cout << "SAV File: loaded" << std::endl;
+    LogInfo("Cartridge") << "SAV File: loaded";
     return true;
 }
 
@@ -53,17 +54,17 @@ bool Cartridge::saveRAMFile(std::string ram_file_name, std::vector<u32> const &r
     }
 
     if(ram_file == nullptr) {
-        nowide::cout << "SAV File: could not be opened/created" << std::endl;
+        LogWarn("Cartridge") << "SAV File: could not be opened/created";
         return false;
     }
 
-    nowide::cout << "SAV File: saved" << std::endl;
+    LogInfo("Cartridge") << "SAV File: saved";
     ram_file->fromVector(ram_buffer);
 
     return true;
 }
 
-Cartridge::Cartridge(Silver::File *f) :
+Cartridge::Cartridge(std::shared_ptr<Silver::File> f) :
     rom_file(f) {
     f->toVector<u32>(rom);
 

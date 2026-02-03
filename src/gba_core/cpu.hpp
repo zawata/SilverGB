@@ -1,43 +1,46 @@
 #pragma once
-#include <nowide/iostream.hpp>
 
 #include "gba_core/io.hpp"
 
 #include "arm_instruction.hh"
+#include "common/core.hpp"
 
-enum class ExceptionType {
-    Reset,
-    UndefinedInstruction,
-    SoftwareInterrupt,
-    PrefetchAbort,
-    DataAbort,
-    FIQ,
-    IRQ,
-};
+namespace Silver::GBA {
+    enum class ExceptionType {
+        Reset,
+        UndefinedInstruction,
+        SoftwareInterrupt,
+        PrefetchAbort,
+        DataAbort,
+        FIQ,
+        IRQ,
+    };
 
-enum struct OperatingMode {
-    //
-    USR = 0x10,
-    FIQ = 0x11,
-    IRQ = 0x12,
-    SVC = 0x13,
-    ABT = 0x17,
-    UND = 0x1B,
-    SYS = 0x1F
-};
+    enum struct OperatingMode { USR = 0x10, FIQ = 0x11, IRQ = 0x12, SVC = 0x13, ABT = 0x17, UND = 0x1B, SYS = 0x1F };
 
-class CPU {
-public:
-    CPU(IO_Bus *io, bool bootrom_enabled = false);
-    ~CPU();
+    struct Registers {
+        u32 low_regs[8];
+        u32 hi_regs[5];
+        u32 fiq_hi_regs[5];
+        u32 lr[6];
+        u32 sp[6];
+        u32 pc;
+        u32 cpsr;
+        u32 spsr[5];
+    };
 
-    void tick();
+    class CPU {
+    public:
+        CPU(IO_Bus *io, bool bootrom_enabled = false);
+        ~CPU();
 
-    u8   decode(u32 op);
-    u8   decode_thumb(u16 op);
+        void                      tick();
 
-private:
-    IO_Bus *io;
+        Silver::DisassemblyResult disassemble(u32 addr);
+        Registers                &getRegisters(std::vector<u32> &regs, u32 &cpsr, u32 &spsr);
+
+    private:
+        IO_Bus *io;
 
     u32     op1;
     u32     op2;
@@ -78,4 +81,5 @@ private:
     void    exec_hwsd_store_op(Arm::HalfwordDataTransfer const &i, u32 offset);
     void    exec_bdt_load_op(Arm::BlockDataTransfer const &i);
     void    exec_bdt_store_op(Arm::BlockDataTransfer const &i);
+};
 };

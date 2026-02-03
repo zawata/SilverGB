@@ -246,69 +246,72 @@ namespace Cartridge_Constants {
                0xBB, 0xBB, 0x67, 0x63, 0x6E, 0x0E, 0xEC, 0xCC, 0xDD, 0xDC, 0x99, 0x9F, 0xBB, 0xB9, 0x33, 0x3E};
 } // namespace Cartridge_Constants
 
-/**
- * MBC Interface
- */
-struct MemoryBankController {
-    friend class Cartridge;
+namespace Silver::GB {
 
-    virtual u8   read(u16 offset)           = 0;
-    virtual void write(u16 offset, u8 data) = 0;
-    virtual void tick() { };
+    /**
+     * MBC Interface
+     */
+    struct MemoryBankController {
+        friend class Cartridge;
 
-protected:
-    MemoryBankController(
-            Cartridge_Constants::cart_type_t const &cart_type, Silver::vector<u8> const &rom_data,
-            Silver::vector<u8> const &ram_data) :
-        cart_type(cart_type), rom_data(rom_data), ram_data(ram_data) { }
-    virtual ~MemoryBankController() { }
+        virtual u8   read(u16 offset)           = 0;
+        virtual void write(u16 offset, u8 data) = 0;
+        virtual void tick() { };
 
-    Cartridge_Constants::cart_type_t cart_type;
+    protected:
+        MemoryBankController(
+                Cartridge_Constants::cart_type_t const &cart_type, Silver::vector<u8> const &rom_data,
+                Silver::vector<u8> const &ram_data) :
+            cart_type(cart_type), rom_data(rom_data), ram_data(ram_data) { }
+        virtual ~MemoryBankController() { }
 
-    Silver::vector<u8>               rom_data;
-    Silver::vector<u8>               ram_data;
-};
+        Cartridge_Constants::cart_type_t cart_type;
 
-class Cartridge {
-public:
-    explicit Cartridge(const std::shared_ptr<Silver::File> &f);
-    ~Cartridge();
+        Silver::vector<u8>               rom_data;
+        Silver::vector<u8>               ram_data;
+    };
 
-    bool                             loadRAMFile(const std::string &ram_file_name, std::vector<u8> &ram_buffer);
-    bool                             saveRAMFile(const std::string &ram_file_name, std::vector<u8> const &ram_buffer);
+    class Cartridge {
+    public:
+        explicit Cartridge(const std::shared_ptr<Silver::File> &f);
+        ~Cartridge();
 
-    bool                             checkMagicNumber() const;
+        bool        loadRAMFile(const std::string &ram_file_name, std::vector<u8> &ram_buffer);
+        bool        saveRAMFile(const std::string &ram_file_name, std::vector<u8> const &ram_buffer);
 
-    std::string                      getCartTitle() const;
-    u8                               getCartVersion() const;
-    Cartridge_Constants::cart_type_t getCartType() const;
+        bool        checkMagicNumber() const;
 
-    Cartridge_Constants::rom_size_t  getROMSize() const;
-    Cartridge_Constants::ram_size_t  getRAMSize() const;
+        std::string getCartTitle() const;
+        u8          getCartVersion() const;
+        Cartridge_Constants::cart_type_t getCartType() const;
 
-    bool                             isCGBCart() const;
-    bool                             isCGBOnlyCart() const;
+        Cartridge_Constants::rom_size_t  getROMSize() const;
+        Cartridge_Constants::ram_size_t  getRAMSize() const;
 
-    u8                               getOldLicenseeCode() const;
-    u16                              getNewLicenseeCode() const;
+        bool                             isCGBCart() const;
+        bool                             isCGBOnlyCart() const;
 
-    bool                             cartSupportsSGB() const;
-    u8                               cartSupportsGBCCompatMode() const;
+        u8                               getOldLicenseeCode() const;
+        u16                              getNewLicenseeCode() const;
 
-    u8                               computeTitleChecksum() const;
-    u8                               computeHeaderChecksum() const;
-    u16                              computeGlobalChecksum() const;
+        bool                             cartSupportsSGB() const;
+        u8                               cartSupportsGBCCompatMode() const;
 
-    bool                             checkHeaderChecksum() const;
-    bool                             checkGlobalChecksum() const;
+        u8                               computeTitleChecksum() const;
+        u8                               computeHeaderChecksum() const;
+        u16                              computeGlobalChecksum() const;
 
-    u8                               read(u16 offset);
-    void                             write(u16 offset, u8 data);
+        bool                             checkHeaderChecksum() const;
+        bool                             checkGlobalChecksum() const;
 
-private:
-    std::shared_ptr<Silver::File>         rom_file;
+        u8                               read(u16 offset);
+        void                             write(u16 offset, u8 data);
 
-    std::shared_ptr<MemoryBankController> controller;
+    private:
+        std::shared_ptr<Silver::File>         rom_file;
 
-    Cartridge_Constants::cart_type_t      cart_type;
-};
+        std::shared_ptr<MemoryBankController> controller;
+
+        Cartridge_Constants::cart_type_t      cart_type;
+    };
+} // namespace Silver::GB

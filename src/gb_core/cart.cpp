@@ -13,10 +13,12 @@
 #include "carts/mbc5.hpp"
 #include "carts/rom.hpp"
 
+using namespace Silver::GB;
+
 /**
  * Cartridge Data
  */
-std::string get_ram_file_name(const std::string &rom_file_name) {
+static std::string get_ram_file_name(const std::string &rom_file_name) {
     std::string ram_file_name = rom_file_name;
     auto        ext           = rom_file_name.find_last_of('.') + 1;
 

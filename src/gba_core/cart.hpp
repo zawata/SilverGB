@@ -1,24 +1,29 @@
 #pragma once
+#include <memory>
 #include <string>
 
 #include "util/file.hpp"
 
-class Cartridge {
-public:
-    explicit Cartridge(Silver::File *f);
+namespace Silver::GBA {
 
-    ~Cartridge();
+    class Cartridge {
+    public:
+        explicit Cartridge(std::shared_ptr<Silver::File> f);
 
-    bool loadRAMFile(const std::string &ram_file_name, std::vector<u32> &ram_buffer);
+        ~Cartridge();
 
-    bool saveRAMFile(std::string ram_file_name, std::vector<u32> const &ram_buffer);
+        bool              loadRAMFile(const std::string &ram_file_name, std::vector<u32> &ram_buffer);
 
-    u32  read(u32 loc) const;
+        bool              saveRAMFile(std::string ram_file_name, std::vector<u32> const &ram_buffer);
 
-    void write(u32 loc, u32 data);
+        [[nodiscard]] u32 read(u32 loc) const;
 
-private:
-    Silver::File    *rom_file;
-    std::vector<u32> rom;
-    std::vector<u32> ram;
-};
+        void              write(u32 loc, u32 data);
+
+    private:
+        std::shared_ptr<Silver::File> rom_file;
+        std::vector<u32>              rom;
+        std::vector<u32>              ram;
+    };
+
+} // namespace Silver::GBA
