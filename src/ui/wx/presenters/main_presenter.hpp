@@ -40,6 +40,8 @@ namespace Silver::Presenters {
         void                              onViewFullscreen(wxCommandEvent &event);
         void                              onViewScale(wxCommandEvent &event);
 
+        void                              onRecentFile(wxCommandEvent &event);
+
         void                              onKeyDown(wxKeyEvent &event);
         void                              onKeyUp(wxKeyEvent &event);
 

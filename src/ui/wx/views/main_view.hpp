@@ -25,28 +25,43 @@ namespace Silver::Views {
         void updateEmulatorDisplay(const uint8_t *pixels, size_t length);
         void clearEmulatorDisplay();
         void setPlacementStrategy(std::unique_ptr<IPlacementStrategy> strategy);
+        void updateRecentFilesMenu(const std::vector<std::string> &recentFiles);
 
         // Menu item IDs (public for event binding)
         enum MenuIds {
-            ID_MENU_OPEN           = wxID_HIGHEST + 1001,
+#define wxID_next() (wxID_HIGHEST + __LINE__)
+
+            ID_MENU_OPEN           = wxID_next(),
             ID_MENU_EXIT           = wxID_EXIT,
             ID_MENU_ABOUT          = wxID_ABOUT,
-            ID_MENU_SETTINGS       = wxID_HIGHEST + 1004,
+            ID_MENU_SETTINGS       = wxID_next(),
 
-            ID_EMULATOR_PLAY       = wxID_HIGHEST + 2001,
-            ID_EMULATOR_PAUSE      = wxID_HIGHEST + 2002,
-            ID_EMULATOR_RESET      = wxID_HIGHEST + 2003,
-            ID_EMULATOR_STEP_FRAME = wxID_HIGHEST + 2004,
+            ID_MENU_RECENT_EMPTY   = wxID_next(),
+            ID_MENU_RECENT_0       = wxID_next(),
+            ID_MENU_RECENT_1       = wxID_next(),
+            ID_MENU_RECENT_2       = wxID_next(),
+            ID_MENU_RECENT_3       = wxID_next(),
+            ID_MENU_RECENT_4       = wxID_next(),
+            ID_MENU_RECENT_5       = wxID_next(),
+            ID_MENU_RECENT_6       = wxID_next(),
+            ID_MENU_RECENT_7       = wxID_next(),
+            ID_MENU_RECENT_8       = wxID_next(),
+            ID_MENU_RECENT_9       = wxID_next(),
 
-            ID_DEBUG_MEMORY        = wxID_HIGHEST + 3001,
-            ID_DEBUG_REGISTERS     = wxID_HIGHEST + 3002,
-            ID_DEBUG_DISASSEMBLER  = wxID_HIGHEST + 3003,
+            ID_EMULATOR_PLAY       = wxID_next(),
+            ID_EMULATOR_PAUSE      = wxID_next(),
+            ID_EMULATOR_RESET      = wxID_next(),
+            ID_EMULATOR_STEP_FRAME = wxID_next(),
 
-            ID_VIEW_FULLSCREEN     = wxID_HIGHEST + 4001,
-            ID_VIEW_SCALE_1X       = wxID_HIGHEST + 4002,
-            ID_VIEW_SCALE_2X       = wxID_HIGHEST + 4003,
-            ID_VIEW_SCALE_3X       = wxID_HIGHEST + 4004,
-            ID_VIEW_SCALE_4X       = wxID_HIGHEST + 4005,
+            ID_DEBUG_MEMORY        = wxID_next(),
+            ID_DEBUG_REGISTERS     = wxID_next(),
+            ID_DEBUG_DISASSEMBLER  = wxID_next(),
+
+            ID_VIEW_FULLSCREEN     = wxID_next(),
+            ID_VIEW_SCALE_1X       = wxID_next(),
+            ID_VIEW_SCALE_2X       = wxID_next(),
+            ID_VIEW_SCALE_3X       = wxID_next(),
+            ID_VIEW_SCALE_4X       = wxID_next(),
         };
 
     private:
@@ -58,6 +73,7 @@ namespace Silver::Views {
         wxStatusBar  *statusBar_;
         wxPanel      *mainPanel_;
         EmulatorView *emulatorView_;
+        wxMenu       *recentFilesMenu_;
     };
 
 } // namespace Silver::Views

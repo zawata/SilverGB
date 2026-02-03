@@ -1,6 +1,7 @@
 #include "main_view.hpp"
 
 #include <wx/app.h>
+#include <wx/filename.h>
 #include <wx/menu.h>
 #include <wx/sizer.h>
 
@@ -12,7 +13,8 @@ namespace Silver::Views {
         wxFrame(nullptr, wxID_ANY, "Silver Emulator", wxDefaultPosition, wxSize(800, 600)),
         statusBar_(nullptr),
         mainPanel_(nullptr),
-        emulatorView_(nullptr) {
+        emulatorView_(nullptr),
+        recentFilesMenu_(nullptr) {
         createMenuBar();
         createStatusBar();
         createMainPanel();
@@ -139,6 +141,30 @@ namespace Silver::Views {
         // Force the app to exit
         if(wxTheApp) {
             wxTheApp->ExitMainLoop();
+        }
+    }
+
+    void MainView::updateRecentFilesMenu(const std::vector<std::string> &recentFiles) {
+        if(!recentFilesMenu_)
+            return;
+
+        // Clear existing items
+        while(recentFilesMenu_->GetMenuItemCount() > 0) {
+            recentFilesMenu_->Delete(recentFilesMenu_->FindItemByPosition(0));
+        }
+
+        if(recentFiles.empty()) {
+            recentFilesMenu_->Append(ID_MENU_RECENT_EMPTY, "No Recent Files");
+            recentFilesMenu_->Enable(ID_MENU_RECENT_EMPTY, false);
+        } else {
+            int i = 0;
+            for(const auto &file : recentFiles) {
+                if(i > 9)
+                    break;
+                wxFileName fileName(file);
+                recentFilesMenu_->Append(ID_MENU_RECENT_0 + i, fileName.GetFullName(), file);
+                i++;
+            }
         }
     }
 

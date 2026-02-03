@@ -33,6 +33,7 @@ namespace Silver::Presenters {
 
         bindEvents();
         refreshPlacementStrategy();
+        view_->updateRecentFilesMenu(model_->settings.recent_files);
         updateView();
     }
 
@@ -58,6 +59,13 @@ namespace Silver::Presenters {
                 this,
                 Views::MainView::ID_VIEW_SCALE_1X,
                 Views::MainView::ID_VIEW_SCALE_4X);
+
+        view_->Bind(
+                wxEVT_MENU,
+                &MainPresenter::onRecentFile,
+                this,
+                Views::MainView::ID_MENU_RECENT_0,
+                Views::MainView::ID_MENU_RECENT_9);
 
         view_->Bind(wxEVT_KEY_DOWN, &MainPresenter::onKeyDown, this);
         view_->Bind(wxEVT_KEY_UP, &MainPresenter::onKeyUp, this);
@@ -106,6 +114,7 @@ namespace Silver::Presenters {
             }
 
             model_->settings.addRecentFile(path);
+            view_->updateRecentFilesMenu(model_->settings.recent_files);
             updateView();
         }
     }
@@ -187,6 +196,29 @@ namespace Silver::Presenters {
     }
 
     void MainPresenter::onViewFullscreen(wxCommandEvent &event) { view_->ShowFullScreen(!view_->IsFullScreen()); }
+
+    void MainPresenter::onRecentFile(wxCommandEvent &event) {
+        int index = event.GetId() - Views::MainView::ID_MENU_RECENT_0;
+        if(index >= 0 && index < model_->settings.recent_files.size()) {
+            std::string path = model_->settings.recent_files[index];
+            std::string error;
+            auto        romData = Silver::utils::RomLoader::loadRomFile(path, &error);
+
+            if(romData.empty()) {
+                wxMessageBox("Failed to load ROM: " + error, "Error", wxOK | wxICON_ERROR, view_);
+                return;
+            }
+
+            if(!model_->emulator.loadRom(path, std::move(romData))) {
+                wxMessageBox("Failed to initialize emulator with ROM", "Error", wxOK | wxICON_ERROR, view_);
+                return;
+            }
+
+            model_->settings.addRecentFile(path);
+            view_->updateRecentFilesMenu(model_->settings.recent_files);
+            updateView();
+        }
+    }
 
     void MainPresenter::onViewScale(wxCommandEvent &event) {
         int   id                       = event.GetId();
