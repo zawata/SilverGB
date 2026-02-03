@@ -191,6 +191,7 @@ namespace Arm {
 
         static BranchAndExchange Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return Mnemonic::BX; }
@@ -288,6 +289,7 @@ namespace Arm {
 
         static Branch Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return link ? Mnemonic::BL : Mnemonic::B; }
@@ -672,6 +674,7 @@ namespace Arm {
         // Assemble
         static DataProcessing Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const {
@@ -831,6 +834,7 @@ namespace Arm {
 
         static PSRTransfer Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return type == Type::PSRToRegister ? Mnemonic::MRS : Mnemonic::MSR; }
@@ -925,6 +929,7 @@ namespace Arm {
 
         static Multiply Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return accumulate ? Mnemonic::MLA : Mnemonic::MUL; }
@@ -973,6 +978,7 @@ namespace Arm {
 
         static MultiplyLong Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return accumulate ? Mnemonic::MLAL : Mnemonic::MULL; }
@@ -1092,6 +1098,7 @@ namespace Arm {
 
         static SingleDataTransfer Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return load ? Mnemonic::LDR : Mnemonic::STR; }
@@ -1227,6 +1234,7 @@ namespace Arm {
 
         static HalfwordDataTransfer Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return load ? Mnemonic::LDR : Mnemonic::STR; }
@@ -1293,6 +1301,7 @@ namespace Arm {
             bdt.load       = Bit::test(word, 20);
             bdt.rN         = reg_t {(u8)Bit::range(Bit::Mask::between_inc<u32>(19, 16), word)};
             bdt.registers  = Bit::mask(Bit::Mask::until_inc<u32>(15), word);
+            return bdt;
         }
 
         static BlockDataTransfer DecodeThumb(u16 word) {
@@ -1334,6 +1343,7 @@ namespace Arm {
 
         static BlockDataTransfer Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return load ? Mnemonic::LDM : Mnemonic::STM; }
@@ -1407,6 +1417,7 @@ namespace Arm {
 
         static Swap Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return Mnemonic::SWP; }
@@ -1456,6 +1467,7 @@ namespace Arm {
 
         static SoftwareInterrupt Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return Mnemonic::SWI; }
@@ -1493,6 +1505,7 @@ namespace Arm {
 
         static CoprocessorDataOperation Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return Mnemonic::CDP; }
@@ -1534,6 +1547,7 @@ namespace Arm {
 
         static CoprocessorDataTransfer Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return is_load ? Mnemonic::LDC : Mnemonic::STC; }
@@ -1575,6 +1589,7 @@ namespace Arm {
 
         static CoprocessorRegisterTransfer Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return is_load ? Mnemonic::MRC : Mnemonic::MCR; }
@@ -1616,6 +1631,7 @@ namespace Arm {
 
         static Undefined Assemble(const std::string_view &s) {
             // TODO
+            return {};
         }
 
         enum Mnemonic Mnemonic() const { return Mnemonic::Undefined; }
@@ -1653,5 +1669,5 @@ namespace Arm {
     u16         EncodeThumb(Instruction const &instr);
 
     Instruction DecodeArm(u32 word);
-    Instruction DecodeThumb(u32 word);
+    Instruction DecodeThumb(u16 word);
 };

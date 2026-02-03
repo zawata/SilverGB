@@ -107,8 +107,8 @@ u32 *getReg(u8 reg) {
     assert(false);
 }
 
-u32 *getLR() { return getReg(13); }
-u32 *getSP() { return getReg(14); }
+u32 *getSP() { return getReg(13); }
+u32 *getLR() { return getReg(14); }
 u32 *getPC() { return getReg(15); }
 u32 *getSPSR() { return &regs.spsr[getSPSRIndexForCurrentMode()]; }
 
@@ -334,15 +334,12 @@ void CPU::branch(Arm::Branch const &i) {
         io->tick();
         prefetch();
         if(i.link) {
-            *getLR() = ret;
+            *getLR() = ret - 8;
         }
 
         // cycle 3
         io->tick();
         prefetch();
-        if(i.link) {
-            *getLR() -= 4;
-        }
     }
 }
 
@@ -360,7 +357,7 @@ void CPU::branch_and_exchange(Arm::BranchAndExchange const &i) {
     if(EvaluateCondition(i.condition)) {
         // offset is shifted by instruction parser
         *getPC() += *getReg(i.rN);
-        nowide::cout << "switching to thumb mode" << std::endl;
+        LogDebug("GBA/CPU") << "switching to thumb mode" << std::endl;
         set_thumb_mode();
 
         // cycle 2
@@ -1012,7 +1009,6 @@ inline void CPU::exec_dp_op(Arm::DataProcessing const &i, u32 shift_operand, boo
         break;
     }
     case OpCode::MOV: {
-        *getReg(i.rN) = shift_operand;
         *getReg(i.rD) = shift_operand;
 
         if(i.set_flags) {
