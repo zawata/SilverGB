@@ -13,28 +13,22 @@ public:
     void tick();
 
     u32  read(u32 offset, bool bypass = false);
+    void write(u32 offset, u32 data);
 
-    void write(u16 offset, u8 data);
+    u32  read_reg(u32 loc);
+    void write_reg(u32 loc, u32 data);
 
-    u8   read_reg(u8 loc);
+    u32  read_vram(u32 loc, bool bypass = false);
+    void write_vram(u32 loc, u32 data);
 
-    void write_reg(u8 loc, u8 data);
+    u32  read_oam(u32 loc, bool bypass = false);
+    void write_oam(u32 loc, u32 data);
 
-    u8   read_vram(u16 loc, bool bypass = false);
+    u32  read_ram(u32 loc);
+    void write_ram(u32 loc, u32 data);
 
-    void write_vram(u16 loc, u8 data);
-
-    u8   read_oam(u16 loc, bool bypass = false);
-
-    void write_oam(u16 loc, u8 data);
-
-    u8   read_ram(u16 loc);
-
-    void write_ram(u16 loc, u8 data);
-
-    u8   read_hram(u16 loc);
-
-    void write_hram(u16 loc, u8 data);
+    u32  read_hram(u32 loc);
+    void write_hram(u32 loc, u32 data);
 
 private:
     Cartridge      *cart;
