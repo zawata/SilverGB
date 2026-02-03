@@ -14,6 +14,9 @@
 
 namespace Silver::Audio {
 
+    template<size_t bufferCnt>
+    using RingBuffer = jnk0le::Ringbuffer<int, bufferCnt, false, 64>;
+
     /**
      * @brief Provides constants for different audio sample types.
      */
@@ -279,8 +282,8 @@ namespace Silver::Audio {
         size_t                             audio_sz;
         std::vector<std::vector<Frame<T>>> pool;
         std::vector<Frame<T>>              producer_buffer;
-        jnk0le::Ringbuffer<int, bufferCnt> readyToProcess; // Slots full of new data
-        jnk0le::Ringbuffer<int, bufferCnt> freeSlots;      // Slots empty and ready for writing
+        RingBuffer<bufferCnt>              readyToProcess; // Slots full of new data
+        RingBuffer<bufferCnt>              freeSlots;      // Slots empty and ready for writing
         AudioStreamProcessor<T>            processor;
     };
 
