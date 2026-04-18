@@ -251,7 +251,7 @@ void CPU::execute() {
         [this](Arm::BlockDataTransfer const &bdt) { block_data_transfer(bdt); },
         [this](Arm::Swap const &s) { swap(s); },
         [this](Arm::SoftwareInterrupt const &swi) { software_interrupt(swi); },
-        [this](Arm::Undefined const &undef) { std::cout << "Undefined Instruction"; },
+        [this](Arm::Undefined const &undef) { undefined_instruction(undef); },
         [this](Arm::CoprocessorDataOperation const &cdo) { std::cout << "Coprocessor Instructions Not Implemented"; },
         [this](Arm::CoprocessorDataTransfer const &cdt) { std::cout << "Coprocessor Instructions Not Implemented"; },
         [this](Arm::CoprocessorRegisterTransfer const &crt) {
@@ -862,6 +862,21 @@ void CPU::software_interrupt(Arm::SoftwareInterrupt const &i) {
     prefetch();
     if(EvaluateCondition(i.condition)) {
         raise_exception(ExceptionType::SoftwareInterrupt);
+    }
+}
+
+void CPU::undefined_instruction(Arm::Undefined const &i) {
+    //           cycle|addr  |sz|rw|data   |cycle type|opcode
+    //           1     pc+2L  i  0  pc+2L   N          0
+    //           2     svc    i  0  svc     S          0
+    //           3     svc+L  i  0  svc+L   S          0
+    //                 svc+2L
+
+    // cycle 1
+    io->tick();
+    prefetch();
+    if(EvaluateCondition(i.condition)) {
+        raise_exception(ExceptionType::UndefinedInstruction);
     }
 }
 
