@@ -48,6 +48,8 @@ namespace Silver::Presenters::Debug {
         uint32_t addrSpaceSize_ = 0x10000;
         uint32_t memBaseAddr_   = 0;
         uint32_t memWindowSize_ = 0x1000; // 4 KiB default window
+
+        Silver::Views::Debug::DebugTab currentTab_ = Silver::Views::Debug::DebugTab::CPU;
     };
 
 } // namespace Silver::Presenters::Debug

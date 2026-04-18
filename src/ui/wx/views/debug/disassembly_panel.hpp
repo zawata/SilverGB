@@ -3,6 +3,7 @@
 #include <wx/panel.h>
 #include <wx/listctrl.h>
 #include <wx/sizer.h>
+#include <wx/textctrl.h>
 #include <vector>
 #include <string>
 #include <cstdint>
@@ -43,7 +44,8 @@ namespace Silver::Views::Debug {
             ID_BTN_STEP,
             ID_BTN_PAUSE,
             ID_BTN_GOTO_PC,
-            ID_CHK_FOLLOW_PC
+            ID_CHK_FOLLOW_PC,
+            ID_TXT_GOTO_ADDR
         };
 
     private:
@@ -64,6 +66,7 @@ namespace Silver::Views::Debug {
         };
 
         VirtualListCtrl* listCtrl_;
+        wxTextCtrl* addrInput_;
     };
 
 } // namespace Silver::Views::Debug

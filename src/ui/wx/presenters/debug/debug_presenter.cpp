@@ -1,5 +1,7 @@
 #include "debug_presenter.hpp"
 
+#include <wx/notebook.h>
+
 #include "views/debug/disassembly_panel.hpp"
 #include "views/debug/io_registry_panel.hpp"
 #include "views/debug/map_panel.hpp"
@@ -80,6 +82,13 @@ namespace Silver::Presenters::Debug {
                 update();
             });
 
+            // Track the active tab so update() only refreshes visible panels.
+            view_->getNotebook()->Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, [this](wxBookCtrlEvent& event) {
+                currentTab_ = static_cast<Views::Debug::DebugTab>(event.GetSelection());
+                update();
+                event.Skip();
+            });
+
             // Initial one-time setup
             if(core_) {
                 view_->getMapPanel()->setAvailableMaps(core_->getAvailableMaps());
@@ -87,6 +96,7 @@ namespace Silver::Presenters::Debug {
         }
         view_->Show();
         view_->Raise();
+        currentTab_ = static_cast<Views::Debug::DebugTab>(view_->getNotebook()->GetSelection());
         update();
     }
 
@@ -98,8 +108,12 @@ namespace Silver::Presenters::Debug {
     }
 
     void DebugPresenter::update() {
-        if(view_ && view_->IsShown() && core_) {
-            // 1. CPU Registers
+        if(!(view_ && view_->IsShown() && core_)) {
+            return;
+        }
+
+        switch(currentTab_) {
+        case Views::Debug::DebugTab::CPU: {
             std::vector<Silver::RegisterEntry> coreRegs;
             core_->getCPURegisters(coreRegs);
             view_->getRegisterPanel()->updateRegisters(coreRegs);
@@ -111,28 +125,32 @@ namespace Silver::Presenters::Debug {
                 }
             }
 
-            // 2. Disassembly
             auto *dissPanel = view_->getDisassemblyPanel();
             if(dissPanel->getFollowPC()) {
                 dissPanel->scrollToAddress(pc);
             }
             dissPanel->updateView();
-
-            // 3. IO Registers
+            break;
+        }
+        case Views::Debug::DebugTab::Memory: {
+            std::vector<uint8_t> memSample(memWindowSize_);
+            for(uint32_t i = 0; i < memWindowSize_; ++i) {
+                uint32_t a   = memBaseAddr_ + i;
+                memSample[i] = (a < addrSpaceSize_) ? core_->readByteRaw(a) : 0;
+            }
+            view_->getMemoryPanel()->setData(memSample.data(), memSample.size(), memBaseAddr_);
+            break;
+        }
+        case Views::Debug::DebugTab::IO: {
             std::vector<Silver::IORegisterEntry> coreIO;
             core_->getIORegisters(coreIO);
             view_->getIORegistryPanel()->setEntries(coreIO);
-
-            // 4. Memory window around memBaseAddr_
-            static int memUpdateCounter = 0;
-            if(memUpdateCounter++ % 10 == 0) {
-                std::vector<uint8_t> memSample(memWindowSize_);
-                for(uint32_t i = 0; i < memWindowSize_; ++i) {
-                    uint32_t a = memBaseAddr_ + i;
-                    memSample[i] = (a < addrSpaceSize_) ? core_->readByteRaw(a) : 0;
-                }
-                view_->getMemoryPanel()->setData(memSample.data(), memSample.size(), memBaseAddr_);
-            }
+            break;
+        }
+        case Views::Debug::DebugTab::Graphics:
+        case Views::Debug::DebugTab::Maps:
+            // No per-frame refresh wired yet.
+            break;
         }
     }
 

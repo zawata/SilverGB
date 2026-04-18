@@ -1,6 +1,8 @@
 #include "disassembly_panel.hpp"
 #include <wx/button.h>
 #include <wx/checkbox.h>
+#include <wx/stattext.h>
+#include <wx/textctrl.h>
 
 namespace Silver::Views::Debug {
 
@@ -15,7 +17,12 @@ namespace Silver::Views::Debug {
         toolSizer->AddSpacer(10);
         toolSizer->Add(new wxButton(this, ID_BTN_GOTO_PC, "Go To PC"), 0, wxALL, 2);
         toolSizer->Add(new wxCheckBox(this, ID_CHK_FOLLOW_PC, "Follow PC"), 0, wxALIGN_CENTER_VERTICAL | wxALL, 5);
-        
+        toolSizer->AddSpacer(10);
+        toolSizer->Add(new wxStaticText(this, wxID_ANY, "Address:"), 0, wxALIGN_CENTER_VERTICAL | wxALL, 5);
+        addrInput_ = new wxTextCtrl(
+                this, ID_TXT_GOTO_ADDR, wxEmptyString, wxDefaultPosition, wxSize(100, -1), wxTE_PROCESS_ENTER);
+        toolSizer->Add(addrInput_, 0, wxALIGN_CENTER_VERTICAL | wxALL, 2);
+
         mainSizer->Add(toolSizer, 0, wxEXPAND | wxALL, 2);
 
         listCtrl_ = new VirtualListCtrl(this);
@@ -39,6 +46,19 @@ namespace Silver::Views::Debug {
         listCtrl_->Bind(wxEVT_SCROLLWIN_THUMBTRACK, disableFollow);
         listCtrl_->Bind(wxEVT_MOUSEWHEEL,          disableFollow);
         listCtrl_->Bind(wxEVT_LEFT_DOWN,           disableFollow);
+
+        addrInput_->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) {
+            std::string raw = addrInput_->GetValue().ToStdString();
+            if (raw.empty()) return;
+            if (raw.rfind("0x", 0) == 0 || raw.rfind("0X", 0) == 0) raw = raw.substr(2);
+            try {
+                auto addr = static_cast<uint32_t>(std::stoul(raw, nullptr, 16));
+                setFollowPC(false);
+                scrollToAddress(addr);
+            } catch (...) {
+                // ignore malformed input
+            }
+        });
     }
 
     void DisassemblyPanel::setDataProvider(DataProvider provider) {
