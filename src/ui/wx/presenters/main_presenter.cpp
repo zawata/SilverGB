@@ -11,7 +11,7 @@ namespace Silver::Presenters {
     MainPresenter::MainPresenter() :
         model_(std::make_unique<Models::AppModel>()),
         view_(new Views::MainView()),
-        lastFrameTime_(std::chrono::steady_clock::now()) {
+        frameTimer_() {
         model_->loadSettings();
 
         // Apply Audio Device from Settings
@@ -171,6 +171,7 @@ namespace Silver::Presenters {
             model_->emulator.start();
         }
 
+        frameTimer_.reset();
         updateView();
     }
 
@@ -295,29 +296,16 @@ namespace Silver::Presenters {
         }
 
         if(model_->emulator.isRunning() && !model_->emulator.isPaused()) {
-            auto now     = std::chrono::steady_clock::now();
-            auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - lastFrameTime_).count();
+            int framesToRun = frameTimer_.tryAdvance();
+            for(int i = 0; i < framesToRun; ++i) {
+                Silver::JoypadState joyState {};
+                model_->inputManager->getButtonStates(joyState);
 
-            // Cap at ~60 FPS (16666 us)
-            if(elapsed >= 16666) {
-                // Accumulator loop: catch up if we fell behind, but limit to 5 frames to prevent spiral of death
-                int frames_simulated = 0;
-                while(elapsed >= 16666 && frames_simulated < 5) {
-                    Silver::JoypadState joyState {};
-                    model_->inputManager->getButtonStates(joyState);
-                    
-                    model_->emulator.core()->set_input_state(joyState);
-                    model_->emulator.update();
-                    elapsed -= 16666;
-                    lastFrameTime_ += std::chrono::microseconds(16666);
-                    frames_simulated++;
-                }
+                model_->emulator.core()->set_input_state(joyState);
+                model_->emulator.update();
+            }
 
-                // If we are still behind after 5 frames, just reset time to avoid running fast to catch up forever
-                if(elapsed >= 16666) {
-                    lastFrameTime_ = now;
-                }
-
+            if(framesToRun > 0) {
                 if(debugPresenter_ && debugPresenter_->isVisible()) {
                     debugPresenter_->update();
                 }
@@ -327,14 +315,7 @@ namespace Silver::Presenters {
                     view_->updateEmulatorDisplay(frameBuffer.data(), frameBuffer.size());
                 }
 
-                // Update FPS in status bar (simple calc based on last frame duration, or could use moving average)
-                // For now, use the actual time elapsed between renders which is roughly correct
-                view_->setStatusFps(
-                        1000000.0f
-                        / (std::chrono::duration_cast<std::chrono::microseconds>(
-                                   now - (lastFrameTime_ - std::chrono::microseconds(16666 * frames_simulated)))
-                                   .count()
-                           / frames_simulated));
+                view_->setStatusFps(frameTimer_.fps());
             }
             event.RequestMore();
         } else {

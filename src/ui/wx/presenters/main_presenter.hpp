@@ -6,6 +6,7 @@
 
 #include "models/app_model.hpp"
 #include "presenters/debug/debug_presenter.hpp"
+#include "utils/frame_timer.hpp"
 #include "views/main_view.hpp"
 
 namespace Silver::Presenters {
@@ -57,7 +58,7 @@ namespace Silver::Presenters {
         
         std::unique_ptr<Debug::DebugPresenter> debugPresenter_;
 
-        std::chrono::steady_clock::time_point lastFrameTime_;
+        utils::FrameTimer                     frameTimer_;
         std::chrono::steady_clock::time_point lastIdleTime_ = std::chrono::steady_clock::now();
     };
 
