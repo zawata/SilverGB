@@ -5,6 +5,7 @@
 #include <wx/event.h>
 
 #include "models/app_model.hpp"
+#include "presenters/debug/debug_presenter.hpp"
 #include "views/main_view.hpp"
 
 namespace Silver::Presenters {
@@ -33,6 +34,7 @@ namespace Silver::Presenters {
         void                              onEmulatorPause(wxCommandEvent &event);
         void                              onEmulatorReset(wxCommandEvent &event);
 
+        void                              onDebugShow(wxCommandEvent &event);
         void                              onDebugMemory(wxCommandEvent &event);
         void                              onDebugRegisters(wxCommandEvent &event);
         void                              onDebugDisassembler(wxCommandEvent &event);
@@ -52,7 +54,10 @@ namespace Silver::Presenters {
         std::unique_ptr<Models::AppModel> model_;
         Views::MainView                  *view_; // Owned by wxWidgets
         
+        std::unique_ptr<Debug::DebugPresenter> debugPresenter_;
+
         std::chrono::steady_clock::time_point lastFrameTime_;
+        std::chrono::steady_clock::time_point lastIdleTime_ = std::chrono::steady_clock::now();
     };
 
 } // namespace Silver::Presenters

@@ -130,7 +130,9 @@ namespace Silver::Models {
 
             // System
             auto emu      = j.value("emu", Config_EmulationSettings {});
-            bios_path     = emu.bios_file;
+            // TODO(phase7-bios): surface all three BIOS paths in the UI.
+            // Until then, the single `bios_path` field mirrors the GB BIOS.
+            bios_path     = emu.gb_bios_file;
 
             auto file     = j.value("file", Config_FileSettings {});
             recent_files  = file.recent_files;
@@ -190,7 +192,7 @@ namespace Silver::Models {
 
             // System
             Config_EmulationSettings emu;
-            emu.bios_file = bios_path;
+            emu.gb_bios_file = bios_path;
             j["emu"]      = emu;
 
             Config_FileSettings file;

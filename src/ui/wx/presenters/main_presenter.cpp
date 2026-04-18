@@ -48,6 +48,7 @@ namespace Silver::Presenters {
         view_->Bind(wxEVT_MENU, &MainPresenter::onEmulatorPause, this, Views::MainView::ID_EMULATOR_PAUSE);
         view_->Bind(wxEVT_MENU, &MainPresenter::onEmulatorReset, this, Views::MainView::ID_EMULATOR_RESET);
 
+        view_->Bind(wxEVT_MENU, &MainPresenter::onDebugShow, this, Views::MainView::ID_DEBUG_SHOW);
         view_->Bind(wxEVT_MENU, &MainPresenter::onDebugMemory, this, Views::MainView::ID_DEBUG_MEMORY);
         view_->Bind(wxEVT_MENU, &MainPresenter::onDebugRegisters, this, Views::MainView::ID_DEBUG_REGISTERS);
         view_->Bind(wxEVT_MENU, &MainPresenter::onDebugDisassembler, this, Views::MainView::ID_DEBUG_DISASSEMBLER);
@@ -183,16 +184,26 @@ namespace Silver::Presenters {
         }
     }
 
+    void MainPresenter::onDebugShow(wxCommandEvent &event) {
+        if (!debugPresenter_) {
+            debugPresenter_ = std::make_unique<Debug::DebugPresenter>(model_->emulator.core());
+        }
+        debugPresenter_->show();
+    }
+
     void MainPresenter::onDebugMemory(wxCommandEvent &event) {
-        wxMessageBox("Memory viewer not yet implemented", "Info", wxOK | wxICON_INFORMATION, view_);
+        onDebugShow(event);
+        // TODO(phase7-step1): select memory tab via DebugPresenter::showTab
     }
 
     void MainPresenter::onDebugRegisters(wxCommandEvent &event) {
-        wxMessageBox("Register viewer not yet implemented", "Info", wxOK | wxICON_INFORMATION, view_);
+        onDebugShow(event);
+        // TODO(phase7-step1): select registers tab via DebugPresenter::showTab
     }
 
     void MainPresenter::onDebugDisassembler(wxCommandEvent &event) {
-        wxMessageBox("Disassembler not yet implemented", "Info", wxOK | wxICON_INFORMATION, view_);
+        onDebugShow(event);
+        // TODO(phase7-step1): select disassembler tab via DebugPresenter::showTab
     }
 
     void MainPresenter::onViewFullscreen(wxCommandEvent &event) { view_->ShowFullScreen(!view_->IsFullScreen()); }
@@ -242,19 +253,17 @@ namespace Silver::Presenters {
         event.Skip();
     }
 
-    static auto lastIdleTime = std::chrono::steady_clock::now();
-
-    void        MainPresenter::onIdle(wxIdleEvent &event) {
+    void MainPresenter::onIdle(wxIdleEvent &event) {
         auto idleTimeStart = std::chrono::steady_clock::now();
 
-        if(idleTimeStart - lastIdleTime >= std::chrono::milliseconds(16) && false) {
+        if(idleTimeStart - lastIdleTime_ >= std::chrono::milliseconds(16)) {
             LogWarn("MainPresenter")
                     << "Idle handler took too long to start: "
-                    << std::chrono::duration_cast<std::chrono::milliseconds>(idleTimeStart - lastIdleTime).count()
+                    << std::chrono::duration_cast<std::chrono::milliseconds>(idleTimeStart - lastIdleTime_).count()
                     << " ms since last call";
         }
 
-        lastIdleTime = idleTimeStart;
+        lastIdleTime_ = idleTimeStart;
 
         if(model_->gamepadManager) {
             model_->gamepadManager->updateGamepads(model_->inputManager);
@@ -269,9 +278,10 @@ namespace Silver::Presenters {
                 // Accumulator loop: catch up if we fell behind, but limit to 5 frames to prevent spiral of death
                 int frames_simulated = 0;
                 while(elapsed >= 16666 && frames_simulated < 5) {
-                    Joypad::button_states_t buttonStates {};
-                    model_->inputManager->getButtonStates(buttonStates);
-                    model_->emulator.core()->set_input_state(buttonStates);
+                    Silver::JoypadState joyState {};
+                    model_->inputManager->getButtonStates(joyState);
+                    
+                    model_->emulator.core()->set_input_state(joyState);
                     model_->emulator.update();
                     elapsed -= 16666;
                     lastFrameTime_ += std::chrono::microseconds(16666);
@@ -281,6 +291,10 @@ namespace Silver::Presenters {
                 // If we are still behind after 5 frames, just reset time to avoid running fast to catch up forever
                 if(elapsed >= 16666) {
                     lastFrameTime_ = now;
+                }
+
+                if(debugPresenter_ && debugPresenter_->isVisible()) {
+                    debugPresenter_->update();
                 }
 
                 const auto &frameBuffer = model_->emulator.frameBuffer();
@@ -299,6 +313,11 @@ namespace Silver::Presenters {
             }
             event.RequestMore();
         } else {
+            // Update debug view even when paused
+            if(debugPresenter_ && debugPresenter_->isVisible()) {
+                debugPresenter_->update();
+            }
+
             // When not running, we still request more to keep gamepad updates responsive,
             // but we could technically throttle this.
             event.RequestMore();
