@@ -114,6 +114,10 @@ namespace Silver::Presenters {
                 return;
             }
 
+            if(debugPresenter_) {
+                debugPresenter_->setCore(model_->emulator.core());
+            }
+
             model_->settings.addRecentFile(path);
             view_->updateRecentFilesMenu(model_->settings.recent_files);
             updateView();
@@ -180,30 +184,47 @@ namespace Silver::Presenters {
     void MainPresenter::onEmulatorReset(wxCommandEvent &event) {
         if(model_->emulator.isRomLoaded()) {
             model_->emulator.reset();
+            if(debugPresenter_) {
+                debugPresenter_->setCore(model_->emulator.core());
+            }
             updateView();
         }
     }
 
-    void MainPresenter::onDebugShow(wxCommandEvent &event) {
-        if (!debugPresenter_) {
-            debugPresenter_ = std::make_unique<Debug::DebugPresenter>(model_->emulator.core());
+    void MainPresenter::ensureDebugPresenter() {
+        if(debugPresenter_) {
+            return;
         }
+        Debug::DebugControlHooks hooks;
+        hooks.onContinue = [this] {
+            wxCommandEvent e(wxEVT_MENU, Views::MainView::ID_EMULATOR_PLAY);
+            onEmulatorPlay(e);
+        };
+        hooks.onPause = [this] {
+            wxCommandEvent e(wxEVT_MENU, Views::MainView::ID_EMULATOR_PAUSE);
+            onEmulatorPause(e);
+        };
+        debugPresenter_ = std::make_unique<Debug::DebugPresenter>(model_->emulator.core(), std::move(hooks));
+    }
+
+    void MainPresenter::onDebugShow(wxCommandEvent &event) {
+        ensureDebugPresenter();
         debugPresenter_->show();
     }
 
     void MainPresenter::onDebugMemory(wxCommandEvent &event) {
-        onDebugShow(event);
-        // TODO(phase7-step1): select memory tab via DebugPresenter::showTab
+        ensureDebugPresenter();
+        debugPresenter_->showTab(Views::Debug::DebugTab::Memory);
     }
 
     void MainPresenter::onDebugRegisters(wxCommandEvent &event) {
-        onDebugShow(event);
-        // TODO(phase7-step1): select registers tab via DebugPresenter::showTab
+        ensureDebugPresenter();
+        debugPresenter_->showTab(Views::Debug::DebugTab::CPU);
     }
 
     void MainPresenter::onDebugDisassembler(wxCommandEvent &event) {
-        onDebugShow(event);
-        // TODO(phase7-step1): select disassembler tab via DebugPresenter::showTab
+        ensureDebugPresenter();
+        debugPresenter_->showTab(Views::Debug::DebugTab::CPU);
     }
 
     void MainPresenter::onViewFullscreen(wxCommandEvent &event) { view_->ShowFullScreen(!view_->IsFullScreen()); }
@@ -223,6 +244,10 @@ namespace Silver::Presenters {
             if(!model_->emulator.loadRom(path, std::move(romData))) {
                 wxMessageBox("Failed to initialize emulator with ROM", "Error", wxOK | wxICON_ERROR, view_);
                 return;
+            }
+
+            if(debugPresenter_) {
+                debugPresenter_->setCore(model_->emulator.core());
             }
 
             model_->settings.addRecentFile(path);

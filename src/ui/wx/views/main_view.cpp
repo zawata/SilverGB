@@ -46,6 +46,8 @@ namespace Silver::Views {
 
         // Debug menu
         wxMenu *debugMenu = new wxMenu();
+        debugMenu->Append(ID_DEBUG_SHOW, "&Show Debugger\tCtrl+D", "Open the debugger window");
+        debugMenu->AppendSeparator();
         debugMenu->Append(ID_DEBUG_MEMORY, "&Memory Viewer", "Show memory viewer");
         debugMenu->Append(ID_DEBUG_REGISTERS, "&Registers", "Show register viewer");
         debugMenu->Append(ID_DEBUG_DISASSEMBLER, "&Disassembler", "Show disassembler");

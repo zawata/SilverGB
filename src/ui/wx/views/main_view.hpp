@@ -56,6 +56,7 @@ namespace Silver::Views {
             ID_DEBUG_MEMORY        = wxID_next(),
             ID_DEBUG_REGISTERS     = wxID_next(),
             ID_DEBUG_DISASSEMBLER  = wxID_next(),
+            ID_DEBUG_SHOW          = wxID_next(),
 
             ID_VIEW_FULLSCREEN     = wxID_next(),
             ID_VIEW_SCALE_1X       = wxID_next(),

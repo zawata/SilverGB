@@ -1,13 +1,32 @@
 #include "emulator_model.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <filesystem>
 
-#include "gb_core/core.hpp"
-
 #include "util/file.hpp"
 
+#include "core_instantiator.hpp"
+
 namespace Silver::Models {
+
+    std::shared_ptr<Silver::IEmulatorCore> EmulatorModel::instantiateCoreForPath(
+            const std::string &path, const std::shared_ptr<Silver::File> &file) {
+        std::filesystem::path p(path);
+        std::string           ext = p.extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+
+        if(ext == ".gba") {
+            return create_gameboy_advance_core(file);
+        }
+        if(ext == ".gb" || ext == ".gbc") {
+            return create_gameboy_core(file);
+        }
+        return nullptr;
+    }
 
     EmulatorModel::EmulatorModel() :
         rom_data_(std::nullopt),
@@ -34,8 +53,11 @@ namespace Silver::Models {
 
         // Initialize Core
         try {
-            core_ = std::make_shared<Silver::Core>(file);
+            core_ = instantiateCoreForPath(path, file);
         } catch(...) {
+            return false;
+        }
+        if(!core_) {
             return false;
         }
 
@@ -100,15 +122,37 @@ namespace Silver::Models {
     }
 
     void EmulatorModel::reset() {
-        // Core doesn't support reset yet, so we'd need to recreate it.
-        // For now, just reset counters.
+        // TODO(core): replace with IEmulatorCore::reset() once the interface exposes it
+        // (plan Part 8 ask #1). Stopgap: destroy and re-instantiate the core from the
+        // already-loaded ROM path.
+        if(!rom_path_.has_value()) {
+            return;
+        }
+
+        auto file = std::shared_ptr<Silver::File>(Silver::File::openFile(*rom_path_));
+        if(!file) {
+            return;
+        }
+
+        std::shared_ptr<Silver::IEmulatorCore> newCore;
+        try {
+            newCore = instantiateCoreForPath(*rom_path_, file);
+        } catch(...) {
+            return;
+        }
+        if(!newCore) {
+            return;
+        }
+
+        core_ = std::move(newCore);
+
+        if(audio_manager_) {
+            audio_manager_->set_core(core_);
+            audio_manager_->start_audio();
+        }
+
         frame_count_ = 0;
         paused_      = false;
-        if(isRomLoaded() && core_) {
-            // Ideally we would recreate Core here
-            // loadRom(rom_path_.value(), std::move(rom_data_.value()));
-            // But rom_data_ was moved. We need to reload file.
-        }
     }
 
     const char *EmulatorModel::stateText() const {

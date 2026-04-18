@@ -1,7 +1,5 @@
 #include "emulator_view.hpp"
 
-#include "gb_core/core.hpp"
-
 namespace {
 #if wxCHECK_VERSION(3, 1, 0)
     wxGLAttributes getGLAttributes() {
@@ -29,7 +27,7 @@ namespace Silver::Views {
         glContext_(new wxGLContext(this)),
         glInitialized_(false),
         textureId_(0) {
-        
+
         mPlacementStrategy = std::make_unique<FitCenterStrategy>();
 
         Bind(wxEVT_PAINT, &EmulatorView::onPaint, this);
@@ -111,7 +109,7 @@ namespace Silver::Views {
 
         SetCurrent(*glContext_);
 
-        wxSize size = GetClientSize();
+        wxSize       size        = GetClientSize();
         const double scaleFactor = GetContentScaleFactor();
         glViewport(0, 0, (GLint)(size.GetWidth() * scaleFactor), (GLint)(size.GetHeight() * scaleFactor));
 

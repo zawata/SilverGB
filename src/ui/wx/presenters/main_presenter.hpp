@@ -38,6 +38,7 @@ namespace Silver::Presenters {
         void                              onDebugMemory(wxCommandEvent &event);
         void                              onDebugRegisters(wxCommandEvent &event);
         void                              onDebugDisassembler(wxCommandEvent &event);
+        void                              ensureDebugPresenter();
 
         void                              onViewFullscreen(wxCommandEvent &event);
         void                              onViewScale(wxCommandEvent &event);

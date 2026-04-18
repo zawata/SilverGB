@@ -1,0 +1,197 @@
+#include "debug_presenter.hpp"
+
+#include "views/debug/disassembly_panel.hpp"
+#include "views/debug/io_registry_panel.hpp"
+#include "views/debug/map_panel.hpp"
+#include "views/debug/memory_panel.hpp"
+#include "views/debug/register_panel.hpp"
+
+namespace Silver::Presenters::Debug {
+
+    DebugPresenter::DebugPresenter(std::shared_ptr<Silver::IEmulatorCore> core, DebugControlHooks hooks) :
+        core_(std::move(core)), view_(nullptr), hooks_(std::move(hooks)) {
+        refreshAddressSpace();
+    }
+
+    DebugPresenter::~DebugPresenter() {
+        if(view_) {
+            view_->Destroy();
+        }
+    }
+
+    void DebugPresenter::show() {
+        if(!view_) {
+            view_ = new Views::Debug::DebugFrame(nullptr);
+            view_->Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &event) {
+                view_ = nullptr;
+                event.Skip();
+            });
+
+            // Bind disassembly buttons
+            auto *dissPanel = view_->getDisassemblyPanel();
+            dissPanel->Bind(
+                    wxEVT_BUTTON, &DebugPresenter::onContinue, this, Views::Debug::DisassemblyPanel::ID_BTN_CONTINUE);
+            dissPanel->Bind(wxEVT_BUTTON, &DebugPresenter::onStep, this, Views::Debug::DisassemblyPanel::ID_BTN_STEP);
+            dissPanel->Bind(wxEVT_BUTTON, &DebugPresenter::onPause, this, Views::Debug::DisassemblyPanel::ID_BTN_PAUSE);
+            dissPanel->Bind(
+                    wxEVT_BUTTON, &DebugPresenter::onGoToPC, this, Views::Debug::DisassemblyPanel::ID_BTN_GOTO_PC);
+
+            dissPanel->setAddressSpaceSize(addrSpaceSize_);
+
+            // Set up data provider for disassembly
+            dissPanel->setDataProvider([this](uint32_t addr) -> Views::Debug::DisassemblyLine {
+                if(!core_) {
+                    return Views::Debug::DisassemblyLine {addr, "", "", false, false};
+                }
+
+                auto        result = core_->disassemble(addr);
+
+                std::string bytesHex;
+                for(int b = 0; b < result.size; ++b) {
+                    if(addr + b >= addrSpaceSize_) {
+                        break;
+                    }
+                    bytesHex += wxString::Format("%02X ", core_->readByteRaw(addr + b));
+                }
+
+                std::vector<Silver::RegisterEntry> regs;
+                core_->getCPURegisters(regs);
+                bool isPC = false;
+                for(const auto &r : regs) {
+                    if(r.name == "PC" && r.value == addr) {
+                        isPC = true;
+                    }
+                }
+
+                // TODO(core): breakpoint API is u16-only today (see plan Part 8 ask #2).
+                // Report as not-a-breakpoint until the interface widens to u32.
+                return Views::Debug::DisassemblyLine {addr, bytesHex, result.text, false, isPC};
+            });
+
+            // Memory panel: user types an address, we recenter memBaseAddr_.
+            view_->getMemoryPanel()->setAddressHandler([this](uint32_t addr) {
+                // Align down to row boundary (16 bytes) and clamp.
+                memBaseAddr_ = addr & ~uint32_t(0xF);
+                if(memWindowSize_ > addrSpaceSize_) {
+                    memBaseAddr_ = 0;
+                } else if(memBaseAddr_ > addrSpaceSize_ - memWindowSize_) {
+                    memBaseAddr_ = addrSpaceSize_ - memWindowSize_;
+                }
+                update();
+            });
+
+            // Initial one-time setup
+            if(core_) {
+                view_->getMapPanel()->setAvailableMaps(core_->getAvailableMaps());
+            }
+        }
+        view_->Show();
+        view_->Raise();
+        update();
+    }
+
+    void DebugPresenter::showTab(Silver::Views::Debug::DebugTab tab) {
+        show();
+        if(view_) {
+            view_->selectTab(tab);
+        }
+    }
+
+    void DebugPresenter::update() {
+        if(view_ && view_->IsShown() && core_) {
+            // 1. CPU Registers
+            std::vector<Silver::RegisterEntry> coreRegs;
+            core_->getCPURegisters(coreRegs);
+            view_->getRegisterPanel()->updateRegisters(coreRegs);
+
+            uint32_t pc = 0;
+            for(const auto &reg : coreRegs) {
+                if(reg.name == "PC") {
+                    pc = reg.value;
+                }
+            }
+
+            // 2. Disassembly
+            auto *dissPanel = view_->getDisassemblyPanel();
+            if(dissPanel->getFollowPC()) {
+                dissPanel->scrollToAddress(pc);
+            }
+            dissPanel->updateView();
+
+            // 3. IO Registers
+            std::vector<Silver::IORegisterEntry> coreIO;
+            core_->getIORegisters(coreIO);
+            view_->getIORegistryPanel()->setEntries(coreIO);
+
+            // 4. Memory window around memBaseAddr_
+            static int memUpdateCounter = 0;
+            if(memUpdateCounter++ % 10 == 0) {
+                std::vector<uint8_t> memSample(memWindowSize_);
+                for(uint32_t i = 0; i < memWindowSize_; ++i) {
+                    uint32_t a = memBaseAddr_ + i;
+                    memSample[i] = (a < addrSpaceSize_) ? core_->readByteRaw(a) : 0;
+                }
+                view_->getMemoryPanel()->setData(memSample.data(), memSample.size(), memBaseAddr_);
+            }
+        }
+    }
+
+    bool DebugPresenter::isVisible() const { return view_ && view_->IsShown(); }
+
+    void DebugPresenter::setCore(std::shared_ptr<Silver::IEmulatorCore> core) {
+        core_ = std::move(core);
+        refreshAddressSpace();
+        memBaseAddr_ = 0;
+        if(view_) {
+            view_->getDisassemblyPanel()->setAddressSpaceSize(addrSpaceSize_);
+            if(core_) {
+                view_->getMapPanel()->setAvailableMaps(core_->getAvailableMaps());
+            }
+            update();
+        }
+    }
+
+    void DebugPresenter::refreshAddressSpace() {
+        if(!core_) {
+            addrSpaceSize_ = 0x10000;
+            return;
+        }
+        // GBA native width = 240; GB/GBC = 160. Enough to distinguish today.
+        addrSpaceSize_ = (core_->getNativeWidth() >= 240) ? 0x10000000u : 0x10000u;
+    }
+
+    void DebugPresenter::onContinue(wxCommandEvent &) {
+        if(hooks_.onContinue) {
+            hooks_.onContinue();
+        }
+    }
+
+    void DebugPresenter::onStep(wxCommandEvent &) {
+        if(core_) {
+            core_->tick_instr();
+            update();
+        }
+    }
+
+    void DebugPresenter::onPause(wxCommandEvent &) {
+        if(hooks_.onPause) {
+            hooks_.onPause();
+        }
+    }
+
+    void DebugPresenter::onGoToPC(wxCommandEvent &) {
+        if(!core_) {
+            return;
+        }
+        std::vector<Silver::RegisterEntry> coreRegs;
+        core_->getCPURegisters(coreRegs);
+        for(const auto &reg : coreRegs) {
+            if(reg.name == "PC") {
+                view_->getDisassemblyPanel()->scrollToAddress(reg.value);
+            }
+        }
+        view_->getDisassemblyPanel()->setFollowPC(true);
+        update();
+    }
+
+} // namespace Silver::Presenters::Debug
