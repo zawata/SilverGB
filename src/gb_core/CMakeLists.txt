@@ -25,5 +25,8 @@ if (BUILD_WITH_ASAN)
             PUBLIC "-fsanitize=address")
 endif ()
 
+target_compile_options(gb_core
+        PRIVATE "-O1")
+
 target_link_libraries(gb_core
         PUBLIC nowide::nowide)

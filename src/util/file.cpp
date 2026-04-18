@@ -1,9 +1,6 @@
 #include "file.hpp"
 
-#include <nowide/iostream.hpp>
-
 #include "crc.hpp"
-#include "util.hpp"
 
 namespace Silver {
     FileIterator::FileIterator(File *f, u32 o) :
@@ -16,26 +13,26 @@ namespace Silver {
         return *this;
     }
 
-    FileIterator  FileIterator::operator++ (int) { return FileIterator(f, o++); }
-    FileIterator  FileIterator::operator+ (u32 i) const { return FileIterator(f, o + i); }
+    FileIterator  FileIterator::operator++ (int) { return {f, o++}; }
+    FileIterator  FileIterator::operator+ (u32 i) const { return {f, o + i}; }
 
     FileIterator &FileIterator::operator-- () {
         o--;
         return *this;
     }
 
-    FileIterator FileIterator::operator-- (int) { return FileIterator(f, o--); }
-    FileIterator FileIterator::operator- (u32 i) const { return FileIterator(f, o - i); }
+    FileIterator FileIterator::operator-- (int) { return {f, o--}; }
+    FileIterator FileIterator::operator- (u32 i) const { return {f, o - i}; }
     u8           FileIterator::operator* () { return f->getByte(o); }
     bool         FileIterator::operator== (FileIterator const &b) const { return f == b.f && o == b.o; }
     bool         FileIterator::operator!= (FileIterator const &b) const { return !(*this == b); }
 
-    File::File(std::string const &filename) :
-        filename(filename) { }
+    File::File(std::string filename) :
+        filename(std::move(filename)) { }
 
     File::~File() { file.close(); }
 
-    File *File::createFile(std::string filename) {
+    File *File::createFile(std::string const &filename) {
         if(nowide::ifstream(filename)) {
             return nullptr; // don't create file if it exists
         }
@@ -45,7 +42,7 @@ namespace Silver {
         return openFile(filename, true);
     }
 
-    File *File::openFile(std::string filename, bool write, bool trunc) {
+    File *File::openFile(std::string const &filename, bool write, bool trunc) {
         auto               ret  = new File(filename);
 
         std::ios::openmode mode = nowide::ifstream::binary;
@@ -69,7 +66,7 @@ namespace Silver {
         }
     }
 
-    bool File::fileExists(std::string filename) { return (bool)nowide::ifstream(filename); }
+    bool File::fileExists(std::string const &filename) { return (bool)nowide::ifstream(filename); }
 
     u32  File::getCRC() {
         const int buf_size = 1024;

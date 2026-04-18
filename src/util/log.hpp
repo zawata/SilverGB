@@ -78,7 +78,7 @@ namespace Silver {
             return logLevelNames[static_cast<int>(level)];
         }
 
-        Logger(LogLevel minLevel = LogLevel::Warn) :
+        Logger(LogLevel minLevel = LogLevel::Debug) :
             minLevel(minLevel) { }
 
         void setLogLevel(LogLevel minLevel) { this->minLevel = minLevel; }

@@ -48,12 +48,11 @@ namespace Silver {
 
         ~File();
 
-        static File *openFile(std::string filename, bool write = false, bool trunc = false);
+        static File *openFile(std::string const &filename, bool write = false, bool trunc = false);
 
-        static File *createFile(std::string filename);
+        static File *createFile(std::string const &filename);
 
-        static bool  fileExists(std::string);
-
+        static bool  fileExists(std::string const &filename);
         template<typename T>
         void toVector(std::vector<T> &vec);
 
@@ -82,7 +81,7 @@ namespace Silver {
         nowide::fstream file;
         std::string     filename;
 
-        explicit File(std::string const &filename);
+        explicit File(std::string filename);
 
         void seekFile_g(u32 offset);
 

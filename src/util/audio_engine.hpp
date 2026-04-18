@@ -99,7 +99,7 @@ namespace Silver::Audio {
         // Simple Statefull Low Pass
         template<typename T>
         struct LowPass {
-            float    alpha;
+            float    alpha = 1.0f; // smoothing factor between 0.0 and 1.0
             Frame<T> prev {};
             Frame<T> process(Frame<T> f) {
                 prev.left  = static_cast<T>(alpha * f.left + (1.0f - alpha) * prev.left);
