@@ -24,11 +24,17 @@ namespace Silver::Models {
             return create_gameboy_advance_core(file, gba_bios_path_);
         }
         if(ext == ".gb" || ext == ".gbc") {
-            // CGB flag lives at ROM header 0x143: 0x80 (CGB-compatible) or 0xC0 (CGB-only).
             bool is_cgb = false;
-            if(file && file->getSize() >= 0x150) {
-                uint8_t cgb_flag = file->getByte(0x143);
-                is_cgb           = (cgb_flag == 0x80) || (cgb_flag == 0xC0);
+            switch(gb_mode_override_) {
+            case Device::DMG: is_cgb = false; break;
+            case Device::CGB: is_cgb = true; break;
+            case Device::Auto:
+                // CGB flag lives at ROM header 0x143: 0x80 (CGB-compatible) or 0xC0 (CGB-only).
+                if(file && file->getSize() >= 0x150) {
+                    uint8_t cgb_flag = file->getByte(0x143);
+                    is_cgb           = (cgb_flag == 0x80) || (cgb_flag == 0xC0);
+                }
+                break;
             }
             device_kind_ = is_cgb ? DeviceKind::CGB : DeviceKind::GB;
             return create_gameboy_core(file, is_cgb ? cgb_bios_path_ : gb_bios_path_, is_cgb);
@@ -42,6 +48,10 @@ namespace Silver::Models {
         gb_bios_path_  = std::move(gb_bios_path);
         cgb_bios_path_ = std::move(cgb_bios_path);
         gba_bios_path_ = std::move(gba_bios_path);
+    }
+
+    void EmulatorModel::setGbModeOverride(Device mode) {
+        gb_mode_override_ = mode;
     }
 
     EmulatorModel::EmulatorModel() :

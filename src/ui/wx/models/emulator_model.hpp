@@ -8,6 +8,7 @@
 
 #include "util/event_emitter.hpp"
 
+#include "models/settings_model.hpp"
 #include "ui/common/audio/audio.hpp"
 
 namespace Silver {
@@ -43,6 +44,9 @@ namespace Silver::Models {
         // Empty strings disable the bootrom for that device.
         void                                   setBiosPaths(
                                                  std::string gb_bios_path, std::string cgb_bios_path, std::string gba_bios_path);
+
+        // Override the CGB-flag sniff on .gb/.gbc ROMs. Device::Auto = sniff the header.
+        void                                   setGbModeOverride(Device mode);
 
         // ROM management
         bool                                   loadRom(const std::string &path, std::vector<uint8_t> &&data);
@@ -99,7 +103,8 @@ namespace Silver::Models {
         std::string                            cgb_bios_path_;
         std::string                            gba_bios_path_;
 
-        DeviceKind                             device_kind_ = DeviceKind::None;
+        Device                                 gb_mode_override_ = Device::Auto;
+        DeviceKind                             device_kind_      = DeviceKind::None;
     };
 
 } // namespace Silver::Models

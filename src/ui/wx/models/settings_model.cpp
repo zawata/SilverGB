@@ -12,7 +12,7 @@ namespace Silver::Models {
         gb_bios_path(),
         cgb_bios_path(),
         gba_bios_path(),
-        device(Device::GameBoy),
+        device(Device::Auto),
         display_scale(2.0f),
         placement(PlacementStrategy::Static),
         fullscreen(false),

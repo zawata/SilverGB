@@ -86,14 +86,14 @@ namespace Silver::Views {
         addBiosRow("CGB BIOS:", ID_BIOS_CGB, cgbBiosPathText_, cgbBiosCrcLabel_);
         addBiosRow("GBA BIOS:", ID_BIOS_GBA, gbaBiosPathText_, gbaBiosCrcLabel_);
 
-        // Device selection
-        wxStaticText *deviceLabel = new wxStaticText(panel, wxID_ANY, "Device to Emulate:");
+        // GB cartridge mode (does not apply to .gba ROMs).
+        auto *deviceLabel = new wxStaticText(panel, wxID_ANY, "GB Cartridge Mode:");
         sizer->Add(deviceLabel, 0, wxALL, 10);
 
         deviceChoice_ = new wxChoice(panel, wxID_ANY);
-        deviceChoice_->Append("Game Boy");
-        deviceChoice_->Append("Game Boy Color");
-        deviceChoice_->Append("Game Boy Advance");
+        deviceChoice_->Append("Auto-detect (from ROM header)");
+        deviceChoice_->Append("Force Game Boy (DMG)");
+        deviceChoice_->Append("Force Game Boy Color (CGB)");
         deviceChoice_->SetSelection(0);
         sizer->Add(deviceChoice_, 0, wxEXPAND | wxALL, 5);
 
@@ -341,9 +341,9 @@ namespace Silver::Views {
 
         int deviceIndex = 0;
         switch(settings.device) {
-        case Models::Device::GameBoy:        deviceIndex = 0; break;
-        case Models::Device::GameBoyColor:   deviceIndex = 1; break;
-        case Models::Device::GameBoyAdvance: deviceIndex = 2; break;
+        case Models::Device::Auto: deviceIndex = 0; break;
+        case Models::Device::DMG:  deviceIndex = 1; break;
+        case Models::Device::CGB:  deviceIndex = 2; break;
         }
         deviceChoice_->SetSelection(deviceIndex);
 
@@ -430,10 +430,10 @@ namespace Silver::Views {
         settings.gba_bios_path = gbaBiosPathText_->GetValue().ToStdString();
 
         switch(deviceChoice_->GetSelection()) {
-        case 0:  settings.device = Models::Device::GameBoy; break;
-        case 1:  settings.device = Models::Device::GameBoyColor; break;
-        case 2:  settings.device = Models::Device::GameBoyAdvance; break;
-        default: settings.device = Models::Device::GameBoy; break;
+        case 0:  settings.device = Models::Device::Auto; break;
+        case 1:  settings.device = Models::Device::DMG; break;
+        case 2:  settings.device = Models::Device::CGB; break;
+        default: settings.device = Models::Device::Auto; break;
         }
 
         // Audio tab

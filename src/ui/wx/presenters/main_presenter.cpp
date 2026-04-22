@@ -16,6 +16,7 @@ namespace Silver::Presenters {
 
         model_->emulator.setBiosPaths(
                 model_->settings.gb_bios_path, model_->settings.cgb_bios_path, model_->settings.gba_bios_path);
+        model_->emulator.setGbModeOverride(model_->settings.device);
 
         // Apply Audio Device from Settings
         if(auto audioManager = model_->emulator.audioManager()) {

@@ -12,8 +12,9 @@
 
 namespace Silver::Models {
 
-    /// Device type for emulation
-    enum class Device { GameBoy, GameBoyColor, GameBoyAdvance };
+    /// GB cartridge emulation mode (only applies to .gb/.gbc ROMs;
+    /// .gba ROMs always run on the GBA core regardless).
+    enum class Device { Auto, DMG, CGB };
 
     /// Color profile for display
     enum class ColorProfile { OriginalGameBoy, GameBoyColor, Custom };
