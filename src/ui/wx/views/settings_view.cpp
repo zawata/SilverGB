@@ -10,9 +10,15 @@ namespace Silver::Views {
         wxDialog(
                 parent, wxID_ANY, "Settings", wxDefaultPosition, wxSize(500, 500),
                 wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
-        biosPathText_(nullptr),
-        biosButton_(nullptr),
-        biosHashLabel_(nullptr),
+        gbBiosPathText_(nullptr),
+        gbBiosButton_(nullptr),
+        gbBiosCrcLabel_(nullptr),
+        cgbBiosPathText_(nullptr),
+        cgbBiosButton_(nullptr),
+        cgbBiosCrcLabel_(nullptr),
+        gbaBiosPathText_(nullptr),
+        gbaBiosButton_(nullptr),
+        gbaBiosCrcLabel_(nullptr),
         deviceChoice_(nullptr),
         inputPanel_(nullptr),
         inputWidget_(nullptr),
@@ -61,25 +67,30 @@ namespace Silver::Views {
     }
 
     void SettingsView::createSystemTab(wxNotebook *notebook) {
-        wxPanel      *panel     = new wxPanel(notebook);
-        wxBoxSizer   *sizer     = new wxBoxSizer(wxVERTICAL);
+        wxPanel    *panel = new wxPanel(notebook);
+        wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
 
-        // BIOS File section
-        wxStaticText *biosLabel = new wxStaticText(panel, wxID_ANY, "BIOS File:");
-        sizer->Add(biosLabel, 0, wxALL, 5);
+        auto        addBiosRow
+                = [panel, sizer](const wxString &labelText, wxTextCtrl *&pathOut, wxButton *&buttonOut,
+                                 wxStaticText *&crcOut) {
+            auto *label = new wxStaticText(panel, wxID_ANY, labelText);
+            sizer->Add(label, 0, wxALL, 5);
 
-        wxBoxSizer *biosSizer = new wxBoxSizer(wxHORIZONTAL);
-        biosPathText_         = new wxTextCtrl(panel, wxID_ANY);
-        biosSizer->Add(biosPathText_, 1, wxEXPAND | wxALL, 5);
+            auto *row = new wxBoxSizer(wxHORIZONTAL);
+            pathOut   = new wxTextCtrl(panel, wxID_ANY);
+            row->Add(pathOut, 1, wxEXPAND | wxALL, 5);
 
-        biosButton_ = new wxButton(panel, wxID_ANY, "Browse...");
-        biosSizer->Add(biosButton_, 0, wxALL, 5);
+            buttonOut = new wxButton(panel, wxID_ANY, "Browse...");
+            row->Add(buttonOut, 0, wxALL, 5);
+            sizer->Add(row, 0, wxEXPAND, 0);
 
-        sizer->Add(biosSizer, 0, wxEXPAND, 0);
+            crcOut = new wxStaticText(panel, wxID_ANY, "CRC: (none)");
+            sizer->Add(crcOut, 0, wxALL, 5);
+        };
 
-        // BIOS Hash display
-        biosHashLabel_ = new wxStaticText(panel, wxID_ANY, "Hash: (none)");
-        sizer->Add(biosHashLabel_, 0, wxALL, 5);
+        addBiosRow("GB BIOS:", gbBiosPathText_, gbBiosButton_, gbBiosCrcLabel_);
+        addBiosRow("CGB BIOS:", cgbBiosPathText_, cgbBiosButton_, cgbBiosCrcLabel_);
+        addBiosRow("GBA BIOS:", gbaBiosPathText_, gbaBiosButton_, gbaBiosCrcLabel_);
 
         // Device selection
         wxStaticText *deviceLabel = new wxStaticText(panel, wxID_ANY, "Device to Emulate:");
@@ -335,10 +346,9 @@ namespace Silver::Views {
 
     void SettingsView::loadFromModel(const Models::SettingsModel &settings) {
         // System tab
-        biosPathText_->SetValue(settings.bios_path);
-        if(!settings.bios_hash.empty()) {
-            biosHashLabel_->SetLabel(wxString::Format("Hash: %s", settings.bios_hash));
-        }
+        gbBiosPathText_->SetValue(settings.gb_bios_path);
+        cgbBiosPathText_->SetValue(settings.cgb_bios_path);
+        gbaBiosPathText_->SetValue(settings.gba_bios_path);
 
         int deviceIndex = 0;
         switch(settings.device) {
@@ -426,7 +436,9 @@ namespace Silver::Views {
 
     void SettingsView::saveToModel(Models::SettingsModel &settings) const {
         // System tab
-        settings.bios_path = biosPathText_->GetValue().ToStdString();
+        settings.gb_bios_path  = gbBiosPathText_->GetValue().ToStdString();
+        settings.cgb_bios_path = cgbBiosPathText_->GetValue().ToStdString();
+        settings.gba_bios_path = gbaBiosPathText_->GetValue().ToStdString();
 
         switch(deviceChoice_->GetSelection()) {
         case 0:  settings.device = Models::Device::GameBoy; break;

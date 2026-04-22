@@ -4,6 +4,7 @@
 #include <wx/msgdlg.h>
 
 #include "ui/common/input/manager.hpp"
+#include "util/file.hpp"
 
 namespace Silver::Presenters {
 
@@ -49,12 +50,15 @@ namespace Silver::Presenters {
         choice->SetSelection(0);
 
         view_->loadFromModel(appModel_.settings);
+        refreshAllBiosCrcs();
         refreshInputList();
     }
 
     void SettingsPresenter::bindEvents() {
         // Connect view events to this presenter
-        view_->biosButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onBiosButtonClick, this);
+        view_->gbBiosButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onGbBiosButtonClick, this);
+        view_->cgbBiosButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onCgbBiosButtonClick, this);
+        view_->gbaBiosButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onGbaBiosButtonClick, this);
         view_->okButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onOkButtonClick, this);
         view_->cancelButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onCancelButtonClick, this);
         view_->applyButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onApplyButtonClick, this);
@@ -297,7 +301,7 @@ namespace Silver::Presenters {
 
     int  SettingsPresenter::showModal() { return view_->ShowModal(); }
 
-    void SettingsPresenter::onBiosButtonClick(wxCommandEvent &event) {
+    void SettingsPresenter::browseForBios(wxTextCtrl *pathText, wxStaticText *crcLabel) {
         wxFileDialog dialog(
                 view_,
                 "Select BIOS File",
@@ -308,12 +312,43 @@ namespace Silver::Presenters {
 
         if(dialog.ShowModal() == wxID_OK) {
             wxString path = dialog.GetPath();
-            wxMessageBox(
-                    "BIOS file selection: " + path + "\n\nHash calculation will be implemented later.",
-                    "BIOS Selection",
-                    wxOK | wxICON_INFORMATION,
-                    view_);
+            pathText->SetValue(path);
+            refreshBiosCrc(path.ToStdString(), crcLabel);
         }
+    }
+
+    void SettingsPresenter::refreshBiosCrc(const std::string &path, wxStaticText *crcLabel) {
+        if(path.empty()) {
+            crcLabel->SetLabel("CRC: (none)");
+            return;
+        }
+
+        Silver::File *file = Silver::File::openFile(path);
+        if(!file) {
+            crcLabel->SetLabel("CRC: (file not found)");
+            return;
+        }
+
+        crcLabel->SetLabel(wxString::Format("CRC: %08X", file->getCRC()));
+        delete file;
+    }
+
+    void SettingsPresenter::refreshAllBiosCrcs() {
+        refreshBiosCrc(appModel_.settings.gb_bios_path, view_->gbBiosCrcLabel());
+        refreshBiosCrc(appModel_.settings.cgb_bios_path, view_->cgbBiosCrcLabel());
+        refreshBiosCrc(appModel_.settings.gba_bios_path, view_->gbaBiosCrcLabel());
+    }
+
+    void SettingsPresenter::onGbBiosButtonClick(wxCommandEvent &event) {
+        browseForBios(view_->gbBiosPathText(), view_->gbBiosCrcLabel());
+    }
+
+    void SettingsPresenter::onCgbBiosButtonClick(wxCommandEvent &event) {
+        browseForBios(view_->cgbBiosPathText(), view_->cgbBiosCrcLabel());
+    }
+
+    void SettingsPresenter::onGbaBiosButtonClick(wxCommandEvent &event) {
+        browseForBios(view_->gbaBiosPathText(), view_->gbaBiosCrcLabel());
     }
 
     void SettingsPresenter::onOkButtonClick(wxCommandEvent &event) {
@@ -321,6 +356,11 @@ namespace Silver::Presenters {
 
         // Sync tracker back to settings model for persistence
         appModel_.settings.updateFromInputManager(appModel_.inputManager, appModel_.gamepadManager);
+
+        appModel_.emulator.setBiosPaths(
+                appModel_.settings.gb_bios_path,
+                appModel_.settings.cgb_bios_path,
+                appModel_.settings.gba_bios_path);
 
         // Apply Audio Device
         if(auto audioManager = appModel_.emulator.audioManager()) {
@@ -362,6 +402,11 @@ namespace Silver::Presenters {
 
         // Sync tracker back to settings model for persistence
         appModel_.settings.updateFromInputManager(appModel_.inputManager, appModel_.gamepadManager);
+
+        appModel_.emulator.setBiosPaths(
+                appModel_.settings.gb_bios_path,
+                appModel_.settings.cgb_bios_path,
+                appModel_.settings.gba_bios_path);
 
         // Apply Audio Device
         if(auto audioManager = appModel_.emulator.audioManager()) {

@@ -25,7 +25,15 @@ namespace Silver::Views {
         void                         saveToModel(Models::SettingsModel &settings) const;
 
         // Widget access for event binding
-        wxButton                    *biosButton() { return biosButton_; }
+        wxButton                    *gbBiosButton() { return gbBiosButton_; }
+        wxButton                    *cgbBiosButton() { return cgbBiosButton_; }
+        wxButton                    *gbaBiosButton() { return gbaBiosButton_; }
+        wxTextCtrl                  *gbBiosPathText() { return gbBiosPathText_; }
+        wxTextCtrl                  *cgbBiosPathText() { return cgbBiosPathText_; }
+        wxTextCtrl                  *gbaBiosPathText() { return gbaBiosPathText_; }
+        wxStaticText                *gbBiosCrcLabel() { return gbBiosCrcLabel_; }
+        wxStaticText                *cgbBiosCrcLabel() { return cgbBiosCrcLabel_; }
+        wxStaticText                *gbaBiosCrcLabel() { return gbaBiosCrcLabel_; }
         wxButton                    *okButton() { return okButton_; }
         wxButton                    *cancelButton() { return cancelButton_; }
         wxButton                    *applyButton() { return applyButton_; }
@@ -59,9 +67,15 @@ namespace Silver::Views {
         wxNotebook                  *notebook_;
 
         // System tab widgets
-        wxTextCtrl                  *biosPathText_;
-        wxButton                    *biosButton_;
-        wxStaticText                *biosHashLabel_;
+        wxTextCtrl                  *gbBiosPathText_;
+        wxButton                    *gbBiosButton_;
+        wxStaticText                *gbBiosCrcLabel_;
+        wxTextCtrl                  *cgbBiosPathText_;
+        wxButton                    *cgbBiosButton_;
+        wxStaticText                *cgbBiosCrcLabel_;
+        wxTextCtrl                  *gbaBiosPathText_;
+        wxButton                    *gbaBiosButton_;
+        wxStaticText                *gbaBiosCrcLabel_;
         wxChoice                    *deviceChoice_;
 
         // Input tab widgets

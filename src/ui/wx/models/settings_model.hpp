@@ -69,8 +69,9 @@ namespace Silver::Models {
         ~SettingsModel() = default;
 
         // System settings
-        std::string                                        bios_path;
-        std::string                                        bios_hash;
+        std::string                                        gb_bios_path;
+        std::string                                        cgb_bios_path;
+        std::string                                        gba_bios_path;
         Device                                             device;
 
         // Display settings

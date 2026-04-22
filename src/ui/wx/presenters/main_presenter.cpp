@@ -14,6 +14,9 @@ namespace Silver::Presenters {
         frameTimer_() {
         model_->loadSettings();
 
+        model_->emulator.setBiosPaths(
+                model_->settings.gb_bios_path, model_->settings.cgb_bios_path, model_->settings.gba_bios_path);
+
         // Apply Audio Device from Settings
         if(auto audioManager = model_->emulator.audioManager()) {
             std::string deviceName = model_->settings.audio_device;
@@ -149,8 +152,7 @@ namespace Silver::Presenters {
 
         // Show modal dialog
         if(settingsPresenter.showModal() == wxID_OK) {
-            // Settings have been updated in model_->settings
-            // We could update the main view here if needed
+            // SettingsPresenter has already pushed the new BIOS paths to emulator.
             refreshPlacementStrategy();
             updateView();
         }

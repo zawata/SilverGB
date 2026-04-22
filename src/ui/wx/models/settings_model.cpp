@@ -9,8 +9,9 @@
 namespace Silver::Models {
 
     SettingsModel::SettingsModel() :
-        bios_path(),
-        bios_hash(),
+        gb_bios_path(),
+        cgb_bios_path(),
+        gba_bios_path(),
         device(Device::GameBoy),
         display_scale(2.0f),
         placement(PlacementStrategy::Static),
@@ -130,9 +131,9 @@ namespace Silver::Models {
 
             // System
             auto emu      = j.value("emu", Config_EmulationSettings {});
-            // TODO(phase7-bios): surface all three BIOS paths in the UI.
-            // Until then, the single `bios_path` field mirrors the GB BIOS.
-            bios_path     = emu.gb_bios_file;
+            gb_bios_path  = emu.gb_bios_file;
+            cgb_bios_path = emu.cgb_bios_file;
+            gba_bios_path = emu.gba_bios_file;
 
             auto file     = j.value("file", Config_FileSettings {});
             recent_files  = file.recent_files;
@@ -192,8 +193,10 @@ namespace Silver::Models {
 
             // System
             Config_EmulationSettings emu;
-            emu.gb_bios_file = bios_path;
-            j["emu"]      = emu;
+            emu.gb_bios_file  = gb_bios_path;
+            emu.cgb_bios_file = cgb_bios_path;
+            emu.gba_bios_file = gba_bios_path;
+            j["emu"]          = emu;
 
             Config_FileSettings file;
             file.recent_files = recent_files;

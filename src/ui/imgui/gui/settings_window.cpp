@@ -2,7 +2,9 @@
 #include "settings_window.hpp"
 
 #include "../app.hpp"
+#include "../platform/platform.hpp"
 #include "imgui/imgui.h"
+#include "util/file.hpp"
 
 const char *settings_titles[] = {"Emulation", "Display", "Audio", "Input", "Debug", "About"};
 auto        settings_order    = std::array<SettingsSection, 6> {Emulation, Display, Audio, Input, Debug, About};
@@ -69,6 +71,41 @@ void buildEmulationSettingsSection(Silver::Application *app) {
 
     im::Checkbox("Enable Frame Skip", &app->config->emu.enable_frame_skip);
     im::SliderInt("Frame Skip", &app->config->emu.frame_skip, 0, 10);
+
+    im::Separator();
+    im::Text("BIOS Files");
+
+    auto drawBiosSelector = [&](const char *label, std::string &path) {
+        im::PushID(label);
+        im::Text("%s BIOS:", label);
+        char buf[256];
+        strncpy(buf, path.c_str(), sizeof(buf));
+        buf[sizeof(buf) - 1] = '\0';
+        if(im::InputText("##path", buf, sizeof(buf))) {
+            path = buf;
+        }
+        im::SameLine();
+        if(im::Button("Browse")) {
+            Silver::Platform::openFileDialog(
+                    "Select BIOS", "BIOS Files:bin,rom;All Files:*", [&](const std::string &p) { path = p; });
+        }
+        if(!path.empty()) {
+            Silver::File *file = Silver::File::openFile(path);
+            if(file) {
+                im::Text("CRC: %08X", file->getCRC());
+                delete file;
+            } else {
+                im::TextColored(ImVec4(1, 0, 0, 1), "File not found!");
+            }
+        } else {
+            im::Text("CRC: (none)");
+        }
+        im::PopID();
+    };
+
+    drawBiosSelector("GB", app->config->emu.gb_bios_file);
+    drawBiosSelector("CGB", app->config->emu.cgb_bios_file);
+    drawBiosSelector("GBA", app->config->emu.gba_bios_file);
 }
 
 void buildDisplaySettingsSection(Silver::Application *app) {

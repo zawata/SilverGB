@@ -21,6 +21,11 @@ namespace Silver::Models {
         EmulatorModel();
         ~EmulatorModel() = default;
 
+        // Configure which BIOS files to feed newly-instantiated cores.
+        // Empty strings disable the bootrom for that device.
+        void                                   setBiosPaths(
+                                                 std::string gb_bios_path, std::string cgb_bios_path, std::string gba_bios_path);
+
         // ROM management
         bool                                   loadRom(const std::string &path, std::vector<uint8_t> &&data);
         bool                                   isRomLoaded() const;
@@ -69,6 +74,11 @@ namespace Silver::Models {
         // Backend
         std::shared_ptr<Silver::IEmulatorCore> core_;
         std::shared_ptr<AudioManager>          audio_manager_;
+
+        // BIOS paths used when instantiating cores.
+        std::string                            gb_bios_path_;
+        std::string                            cgb_bios_path_;
+        std::string                            gba_bios_path_;
     };
 
 } // namespace Silver::Models

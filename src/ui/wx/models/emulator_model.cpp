@@ -20,12 +20,19 @@ namespace Silver::Models {
         });
 
         if(ext == ".gba") {
-            return create_gameboy_advance_core(file);
+            return create_gameboy_advance_core(file, gba_bios_path_);
         }
         if(ext == ".gb" || ext == ".gbc") {
-            return create_gameboy_core(file);
+            return create_gameboy_core(file, gb_bios_path_, cgb_bios_path_);
         }
         return nullptr;
+    }
+
+    void EmulatorModel::setBiosPaths(
+            std::string gb_bios_path, std::string cgb_bios_path, std::string gba_bios_path) {
+        gb_bios_path_  = std::move(gb_bios_path);
+        cgb_bios_path_ = std::move(cgb_bios_path);
+        gba_bios_path_ = std::move(gba_bios_path);
     }
 
     EmulatorModel::EmulatorModel() :
@@ -36,7 +43,10 @@ namespace Silver::Models {
         frame_count_(0),
         fps_(0.0f),
         frame_buffer_(),
-        core_(nullptr) {
+        core_(nullptr),
+        gb_bios_path_(),
+        cgb_bios_path_(),
+        gba_bios_path_() {
         audio_manager_ = std::make_shared<AudioManager>();
     }
 

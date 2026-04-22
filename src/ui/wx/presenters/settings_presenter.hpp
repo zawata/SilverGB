@@ -24,7 +24,12 @@ namespace Silver::Presenters {
         void                                  refreshInputList();
 
         // Event handlers
-        void                                  onBiosButtonClick(wxCommandEvent &event);
+        void                                  onGbBiosButtonClick(wxCommandEvent &event);
+        void                                  onCgbBiosButtonClick(wxCommandEvent &event);
+        void                                  onGbaBiosButtonClick(wxCommandEvent &event);
+        void                                  browseForBios(wxTextCtrl *pathText, wxStaticText *crcLabel);
+        void                                  refreshBiosCrc(const std::string &path, wxStaticText *crcLabel);
+        void                                  refreshAllBiosCrcs();
         void                                  onOkButtonClick(wxCommandEvent &event);
         void                                  onCancelButtonClick(wxCommandEvent &event);
         void                                  onApplyButtonClick(wxCommandEvent &event);

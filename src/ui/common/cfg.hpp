@@ -39,11 +39,13 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_DisplaySettings, size, placement, scal
 
 struct Config_EmulationSettings {
     // abs path + filename
-    std::string bios_file         = "";
+    std::string gb_bios_file      = "";
+    std::string cgb_bios_file     = "";
+    std::string gba_bios_file     = "";
     bool        enable_frame_skip = false;
     int         frame_skip        = 0;
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_EmulationSettings, bios_file, enable_frame_skip, frame_skip)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_EmulationSettings, gb_bios_file, cgb_bios_file, gba_bios_file, enable_frame_skip, frame_skip)
 
 struct Config_AudioSettings {
     bool        enable = true;
