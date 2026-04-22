@@ -14,6 +14,8 @@ namespace Silver {
 
 namespace Silver::Models {
 
+    enum class DeviceKind { None, GB, CGB, GBA };
+
     /// Model representing emulator state and lifecycle
     /// No UI dependencies - pure business logic
     class EmulatorModel {
@@ -44,6 +46,7 @@ namespace Silver::Models {
         uint64_t                               frameCount() const { return frame_count_; }
         float                                  fps() const { return fps_; }
         const char                            *stateText() const;
+        DeviceKind                             currentDeviceKind() const { return device_kind_; }
 
         // Main loop
         void                                   update();
@@ -79,6 +82,8 @@ namespace Silver::Models {
         std::string                            gb_bios_path_;
         std::string                            cgb_bios_path_;
         std::string                            gba_bios_path_;
+
+        DeviceKind                             device_kind_ = DeviceKind::None;
     };
 
 } // namespace Silver::Models

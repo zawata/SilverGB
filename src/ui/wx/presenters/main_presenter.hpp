@@ -55,7 +55,7 @@ namespace Silver::Presenters {
 
         std::unique_ptr<Models::AppModel> model_;
         Views::MainView                  *view_; // Owned by wxWidgets
-        
+
         std::unique_ptr<Debug::DebugPresenter> debugPresenter_;
 
         utils::FrameTimer                     frameTimer_;

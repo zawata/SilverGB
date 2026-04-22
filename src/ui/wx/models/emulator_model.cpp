@@ -20,11 +20,20 @@ namespace Silver::Models {
         });
 
         if(ext == ".gba") {
+            device_kind_ = DeviceKind::GBA;
             return create_gameboy_advance_core(file, gba_bios_path_);
         }
         if(ext == ".gb" || ext == ".gbc") {
-            return create_gameboy_core(file, gb_bios_path_, cgb_bios_path_);
+            // CGB flag lives at ROM header 0x143: 0x80 (CGB-compatible) or 0xC0 (CGB-only).
+            bool is_cgb = false;
+            if(file && file->getSize() >= 0x150) {
+                uint8_t cgb_flag = file->getByte(0x143);
+                is_cgb           = (cgb_flag == 0x80) || (cgb_flag == 0xC0);
+            }
+            device_kind_ = is_cgb ? DeviceKind::CGB : DeviceKind::GB;
+            return create_gameboy_core(file, is_cgb ? cgb_bios_path_ : gb_bios_path_, is_cgb);
         }
+        device_kind_ = DeviceKind::None;
         return nullptr;
     }
 

@@ -118,7 +118,7 @@ namespace Silver::Presenters {
             }
 
             if(debugPresenter_) {
-                debugPresenter_->setCore(model_->emulator.core());
+                debugPresenter_->setCore(model_->emulator.core(), model_->emulator.currentDeviceKind());
             }
 
             model_->settings.addRecentFile(path);
@@ -188,7 +188,7 @@ namespace Silver::Presenters {
         if(model_->emulator.isRomLoaded()) {
             model_->emulator.reset();
             if(debugPresenter_) {
-                debugPresenter_->setCore(model_->emulator.core());
+                debugPresenter_->setCore(model_->emulator.core(), model_->emulator.currentDeviceKind());
             }
             updateView();
         }
@@ -207,7 +207,8 @@ namespace Silver::Presenters {
             wxCommandEvent e(wxEVT_MENU, Views::MainView::ID_EMULATOR_PAUSE);
             onEmulatorPause(e);
         };
-        debugPresenter_ = std::make_unique<Debug::DebugPresenter>(model_->emulator.core(), std::move(hooks));
+        debugPresenter_ = std::make_unique<Debug::DebugPresenter>(
+                model_->emulator.core(), model_->emulator.currentDeviceKind(), std::move(hooks));
     }
 
     void MainPresenter::onDebugShow(wxCommandEvent &event) {
@@ -250,7 +251,7 @@ namespace Silver::Presenters {
             }
 
             if(debugPresenter_) {
-                debugPresenter_->setCore(model_->emulator.core());
+                debugPresenter_->setCore(model_->emulator.core(), model_->emulator.currentDeviceKind());
             }
 
             model_->settings.addRecentFile(path);

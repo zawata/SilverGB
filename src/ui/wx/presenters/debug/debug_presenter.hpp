@@ -6,6 +6,7 @@
 
 #include "common/core.hpp"
 
+#include "models/emulator_model.hpp"
 #include "views/debug/debug_frame.hpp"
 
 namespace Silver::Presenters::Debug {
@@ -17,7 +18,9 @@ namespace Silver::Presenters::Debug {
 
     class DebugPresenter: public wxEvtHandler {
     public:
-        DebugPresenter(std::shared_ptr<Silver::IEmulatorCore> core, DebugControlHooks hooks);
+        DebugPresenter(
+                std::shared_ptr<Silver::IEmulatorCore> core, Silver::Models::DeviceKind kind,
+                DebugControlHooks hooks);
         ~DebugPresenter();
 
         void show();
@@ -27,7 +30,7 @@ namespace Silver::Presenters::Debug {
         bool isVisible() const;
 
         // Called when a new ROM is loaded; points the debug window at the new core.
-        void setCore(std::shared_ptr<Silver::IEmulatorCore> core);
+        void setCore(std::shared_ptr<Silver::IEmulatorCore> core, Silver::Models::DeviceKind kind);
 
     private:
         void onContinue(wxCommandEvent& event);
@@ -35,12 +38,12 @@ namespace Silver::Presenters::Debug {
         void onPause(wxCommandEvent& event);
         void onGoToPC(wxCommandEvent& event);
 
-        // HACK(phase7-step1): until IEmulatorCore exposes getAddressSpaceSize(),
-        // sniff the concrete core via getNativeWidth(): GBA = 240, GB = 160.
-        // Remove once Part 8 core ask #3 lands.
+        // Address-space size is derived from device kind until the core interface
+        // exposes it directly (plan Part 8 ask #3).
         void refreshAddressSpace();
 
         std::shared_ptr<Silver::IEmulatorCore> core_;
+        Silver::Models::DeviceKind             device_kind_ = Silver::Models::DeviceKind::None;
         Silver::Views::Debug::DebugFrame      *view_;
 
         DebugControlHooks hooks_;

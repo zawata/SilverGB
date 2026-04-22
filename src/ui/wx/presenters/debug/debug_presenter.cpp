@@ -10,8 +10,9 @@
 
 namespace Silver::Presenters::Debug {
 
-    DebugPresenter::DebugPresenter(std::shared_ptr<Silver::IEmulatorCore> core, DebugControlHooks hooks) :
-        core_(std::move(core)), view_(nullptr), hooks_(std::move(hooks)) {
+    DebugPresenter::DebugPresenter(
+            std::shared_ptr<Silver::IEmulatorCore> core, Silver::Models::DeviceKind kind, DebugControlHooks hooks) :
+        core_(std::move(core)), device_kind_(kind), view_(nullptr), hooks_(std::move(hooks)) {
         refreshAddressSpace();
     }
 
@@ -156,8 +157,9 @@ namespace Silver::Presenters::Debug {
 
     bool DebugPresenter::isVisible() const { return view_ && view_->IsShown(); }
 
-    void DebugPresenter::setCore(std::shared_ptr<Silver::IEmulatorCore> core) {
-        core_ = std::move(core);
+    void DebugPresenter::setCore(std::shared_ptr<Silver::IEmulatorCore> core, Silver::Models::DeviceKind kind) {
+        core_        = std::move(core);
+        device_kind_ = kind;
         refreshAddressSpace();
         memBaseAddr_ = 0;
         if(view_) {
@@ -170,12 +172,7 @@ namespace Silver::Presenters::Debug {
     }
 
     void DebugPresenter::refreshAddressSpace() {
-        if(!core_) {
-            addrSpaceSize_ = 0x10000;
-            return;
-        }
-        // GBA native width = 240; GB/GBC = 160. Enough to distinguish today.
-        addrSpaceSize_ = (core_->getNativeWidth() >= 240) ? 0x10000000u : 0x10000u;
+        addrSpaceSize_ = (device_kind_ == Silver::Models::DeviceKind::GBA) ? 0x10000000u : 0x10000u;
     }
 
     void DebugPresenter::onContinue(wxCommandEvent &) {
