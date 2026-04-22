@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "util/event_emitter.hpp"
+
 #include "ui/common/audio/audio.hpp"
 
 namespace Silver {
@@ -16,9 +18,23 @@ namespace Silver::Models {
 
     enum class DeviceKind { None, GB, CGB, GBA };
 
-    /// Model representing emulator state and lifecycle
-    /// No UI dependencies - pure business logic
-    class EmulatorModel {
+    enum class EmulatorEventType {
+        RomLoaded,
+        Started,
+        Paused,
+        Resumed,
+        Stopped,
+        Reset,
+    };
+
+    struct EmulatorEvent {
+        EmulatorEventType type;
+    };
+
+    /// Model representing emulator state and lifecycle.
+    /// Emits EmulatorEvent on state transitions so presenters can refresh
+    /// derived view state without manual updateView() calls at every call site.
+    class EmulatorModel: public Silver::Util::EventEmitter<EmulatorEvent> {
     public:
         EmulatorModel();
         ~EmulatorModel() = default;

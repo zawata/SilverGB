@@ -89,7 +89,7 @@ namespace Silver::Models {
         frame_count_ = 0;
         fps_         = 0.0f;
 
-        // Auto-start
+        emit({EmulatorEventType::RomLoaded});
         start();
 
         return true;
@@ -113,6 +113,7 @@ namespace Silver::Models {
             if(audio_manager_) {
                 audio_manager_->start_audio();
             }
+            emit({EmulatorEventType::Started});
         }
     }
 
@@ -121,6 +122,7 @@ namespace Silver::Models {
         if(audio_manager_) {
             audio_manager_->stop_audio();
         }
+        emit({EmulatorEventType::Paused});
     }
 
     void EmulatorModel::resume() {
@@ -129,6 +131,7 @@ namespace Silver::Models {
             if(audio_manager_) {
                 audio_manager_->start_audio();
             }
+            emit({EmulatorEventType::Resumed});
         }
     }
 
@@ -138,6 +141,7 @@ namespace Silver::Models {
         if(audio_manager_) {
             audio_manager_->stop_audio();
         }
+        emit({EmulatorEventType::Stopped});
     }
 
     void EmulatorModel::reset() {
@@ -172,6 +176,8 @@ namespace Silver::Models {
 
         frame_count_ = 0;
         paused_      = false;
+
+        emit({EmulatorEventType::Reset});
     }
 
     const char *EmulatorModel::stateText() const {

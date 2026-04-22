@@ -4,6 +4,8 @@
 #include <memory>
 #include <wx/event.h>
 
+#include "util/event_emitter.hpp"
+
 #include "models/app_model.hpp"
 #include "presenters/debug/debug_presenter.hpp"
 #include "utils/frame_timer.hpp"
@@ -60,6 +62,8 @@ namespace Silver::Presenters {
 
         utils::FrameTimer                     frameTimer_;
         std::chrono::steady_clock::time_point lastIdleTime_ = std::chrono::steady_clock::now();
+
+        Silver::Util::EventEmitter<Models::EmulatorEvent>::ScopedCallbackId emulatorSub_;
     };
 
 } // namespace Silver::Presenters

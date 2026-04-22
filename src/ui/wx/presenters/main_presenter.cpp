@@ -34,6 +34,9 @@ namespace Silver::Presenters {
             audioManager->set_volume(model_->settings.audio_volume);
         }
 
+        emulatorSub_ = model_->emulator.bindScoped(
+                [this](const Models::EmulatorEvent &) { updateView(); });
+
         bindEvents();
         refreshPlacementStrategy();
         view_->updateRecentFilesMenu(model_->settings.recent_files);
@@ -123,7 +126,6 @@ namespace Silver::Presenters {
 
             model_->settings.addRecentFile(path);
             view_->updateRecentFilesMenu(model_->settings.recent_files);
-            updateView();
         }
     }
 
@@ -174,13 +176,11 @@ namespace Silver::Presenters {
         }
 
         frameTimer_.reset();
-        updateView();
     }
 
     void MainPresenter::onEmulatorPause(wxCommandEvent &event) {
         if(model_->emulator.isRunning()) {
             model_->emulator.pause();
-            updateView();
         }
     }
 
@@ -190,7 +190,6 @@ namespace Silver::Presenters {
             if(debugPresenter_) {
                 debugPresenter_->setCore(model_->emulator.core(), model_->emulator.currentDeviceKind());
             }
-            updateView();
         }
     }
 
@@ -256,7 +255,6 @@ namespace Silver::Presenters {
 
             model_->settings.addRecentFile(path);
             view_->updateRecentFilesMenu(model_->settings.recent_files);
-            updateView();
         }
     }
 
