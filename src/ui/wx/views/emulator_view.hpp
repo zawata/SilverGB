@@ -25,6 +25,10 @@ namespace Silver::Views {
         void updateFrame(const uint8_t *pixels, size_t length);
         void clear();
 
+        // Reconfigure the canvas for a different core native resolution
+        // (e.g. GB 160x144 → GBA 240x160). Idempotent.
+        void setCoreSize(wxSize const &core_size);
+
         void setPlacementStrategy(std::unique_ptr<IPlacementStrategy> strategy);
 
     private:

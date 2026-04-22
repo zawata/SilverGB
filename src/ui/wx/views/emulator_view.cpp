@@ -86,6 +86,26 @@ namespace Silver::Views {
         Refresh(false);
     }
 
+    void EmulatorView::setCoreSize(wxSize const &core_size) {
+        if(core_size == mCoreSize) {
+            return;
+        }
+
+        mCoreSize = core_size;
+        frameBuffer_.assign(core_size.x * core_size.y, Silver::Pixel {});
+        encodedBuffer_.assign(core_size.x * core_size.y * 4, 0);
+        hasData_ = false;
+
+        if(glInitialized_ && glContext_) {
+            SetCurrent(*glContext_);
+            glBindTexture(GL_TEXTURE_2D, textureId_);
+            glTexImage2D(
+                    GL_TEXTURE_2D, 0, (GLint)GL_RGBA, mCoreSize.x, mCoreSize.y, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        }
+
+        Refresh(false);
+    }
+
     void EmulatorView::onPaint(wxPaintEvent &event) {
         wxPaintDC dc(this);
 

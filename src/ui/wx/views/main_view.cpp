@@ -127,6 +127,12 @@ namespace Silver::Views {
         }
     }
 
+    void MainView::setEmulatorCoreSize(wxSize const &size) {
+        if(emulatorView_) {
+            emulatorView_->setCoreSize(size);
+        }
+    }
+
     void MainView::setPlacementStrategy(std::unique_ptr<IPlacementStrategy> strategy) {
         if(emulatorView_) {
             emulatorView_->setPlacementStrategy(std::move(strategy));

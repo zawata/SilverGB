@@ -24,6 +24,7 @@ namespace Silver::Views {
         void setStatusFps(float fps);
         void updateEmulatorDisplay(const uint8_t *pixels, size_t length);
         void clearEmulatorDisplay();
+        void setEmulatorCoreSize(wxSize const &size);
         void setPlacementStrategy(std::unique_ptr<IPlacementStrategy> strategy);
         void updateRecentFilesMenu(const std::vector<std::string> &recentFiles);
 

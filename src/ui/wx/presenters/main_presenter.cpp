@@ -34,8 +34,12 @@ namespace Silver::Presenters {
             audioManager->set_volume(model_->settings.audio_volume);
         }
 
-        emulatorSub_ = model_->emulator.bindScoped(
-                [this](const Models::EmulatorEvent &) { updateView(); });
+        emulatorSub_ = model_->emulator.bindScoped([this](const Models::EmulatorEvent &e) {
+            if(e.type == Models::EmulatorEventType::RomLoaded || e.type == Models::EmulatorEventType::Reset) {
+                syncEmulatorCanvasSize();
+            }
+            updateView();
+        });
 
         bindEvents();
         refreshPlacementStrategy();
@@ -352,5 +356,14 @@ namespace Silver::Presenters {
         if(strategy) {
             view_->setPlacementStrategy(std::move(strategy));
         }
+    }
+
+    void MainPresenter::syncEmulatorCanvasSize() {
+        auto core = model_->emulator.core();
+        if(!core) {
+            return;
+        }
+        view_->setEmulatorCoreSize(
+                wxSize(static_cast<int>(core->getNativeWidth()), static_cast<int>(core->getNativeHeight())));
     }
 } // namespace Silver::Presenters
