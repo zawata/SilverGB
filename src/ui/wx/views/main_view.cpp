@@ -31,6 +31,10 @@ namespace Silver::Views {
         // File menu
         wxMenu    *fileMenu = new wxMenu();
         fileMenu->Append(ID_MENU_OPEN, "&Open ROM\tCtrl+O", "Open a ROM file");
+
+        recentFilesMenu_ = new wxMenu();
+        fileMenu->AppendSubMenu(recentFilesMenu_, "Open &Recent");
+
         fileMenu->AppendSeparator();
         fileMenu->Append(ID_MENU_EXIT, "E&xit\tAlt+F4", "Exit the application");
         menuBar->Append(fileMenu, "&File");
