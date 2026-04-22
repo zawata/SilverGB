@@ -55,13 +55,13 @@ namespace Silver::Presenters {
     }
 
     void SettingsPresenter::bindEvents() {
-        // Connect view events to this presenter
-        view_->gbBiosButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onGbBiosButtonClick, this);
-        view_->cgbBiosButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onCgbBiosButtonClick, this);
-        view_->gbaBiosButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onGbaBiosButtonClick, this);
-        view_->okButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onOkButtonClick, this);
-        view_->cancelButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onCancelButtonClick, this);
-        view_->applyButton()->Bind(wxEVT_BUTTON, &SettingsPresenter::onApplyButtonClick, this);
+        // Connect view events to this presenter by ID — widgets live in the view.
+        view_->Bind(wxEVT_BUTTON, &SettingsPresenter::onGbBiosButtonClick, this, Views::SettingsView::ID_BIOS_GB);
+        view_->Bind(wxEVT_BUTTON, &SettingsPresenter::onCgbBiosButtonClick, this, Views::SettingsView::ID_BIOS_CGB);
+        view_->Bind(wxEVT_BUTTON, &SettingsPresenter::onGbaBiosButtonClick, this, Views::SettingsView::ID_BIOS_GBA);
+        view_->Bind(wxEVT_BUTTON, &SettingsPresenter::onOkButtonClick, this, wxID_OK);
+        view_->Bind(wxEVT_BUTTON, &SettingsPresenter::onCancelButtonClick, this, wxID_CANCEL);
+        view_->Bind(wxEVT_BUTTON, &SettingsPresenter::onApplyButtonClick, this, wxID_APPLY);
 
         // Input List Events
         view_->dpadList()->Bind(wxEVT_LIST_ITEM_SELECTED, &SettingsPresenter::onDpadListSelected, this);

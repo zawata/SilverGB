@@ -11,13 +11,10 @@ namespace Silver::Views {
                 parent, wxID_ANY, "Settings", wxDefaultPosition, wxSize(500, 500),
                 wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
         gbBiosPathText_(nullptr),
-        gbBiosButton_(nullptr),
         gbBiosCrcLabel_(nullptr),
         cgbBiosPathText_(nullptr),
-        cgbBiosButton_(nullptr),
         cgbBiosCrcLabel_(nullptr),
         gbaBiosPathText_(nullptr),
-        gbaBiosButton_(nullptr),
         gbaBiosCrcLabel_(nullptr),
         deviceChoice_(nullptr),
         inputPanel_(nullptr),
@@ -39,10 +36,7 @@ namespace Silver::Views {
         placementChoice_(nullptr),
         scaleLabel_(nullptr),
         scaleChoice_(nullptr),
-        scalePanel_(nullptr),
-        okButton_(nullptr),
-        cancelButton_(nullptr),
-        applyButton_(nullptr) {
+        scalePanel_(nullptr) {
         wxDialog::SetMinSize(wxSize(400, 500));
         wxBoxSizer *mainSizer = new wxBoxSizer(wxVERTICAL);
 
@@ -71,7 +65,7 @@ namespace Silver::Views {
         wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
 
         auto        addBiosRow
-                = [panel, sizer](const wxString &labelText, wxTextCtrl *&pathOut, wxButton *&buttonOut,
+                = [panel, sizer](const wxString &labelText, int browseId, wxTextCtrl *&pathOut,
                                  wxStaticText *&crcOut) {
             auto *label = new wxStaticText(panel, wxID_ANY, labelText);
             sizer->Add(label, 0, wxALL, 5);
@@ -80,17 +74,17 @@ namespace Silver::Views {
             pathOut   = new wxTextCtrl(panel, wxID_ANY);
             row->Add(pathOut, 1, wxEXPAND | wxALL, 5);
 
-            buttonOut = new wxButton(panel, wxID_ANY, "Browse...");
-            row->Add(buttonOut, 0, wxALL, 5);
+            auto *browse = new wxButton(panel, browseId, "Browse...");
+            row->Add(browse, 0, wxALL, 5);
             sizer->Add(row, 0, wxEXPAND, 0);
 
             crcOut = new wxStaticText(panel, wxID_ANY, "CRC: (none)");
             sizer->Add(crcOut, 0, wxALL, 5);
         };
 
-        addBiosRow("GB BIOS:", gbBiosPathText_, gbBiosButton_, gbBiosCrcLabel_);
-        addBiosRow("CGB BIOS:", cgbBiosPathText_, cgbBiosButton_, cgbBiosCrcLabel_);
-        addBiosRow("GBA BIOS:", gbaBiosPathText_, gbaBiosButton_, gbaBiosCrcLabel_);
+        addBiosRow("GB BIOS:", ID_BIOS_GB, gbBiosPathText_, gbBiosCrcLabel_);
+        addBiosRow("CGB BIOS:", ID_BIOS_CGB, cgbBiosPathText_, cgbBiosCrcLabel_);
+        addBiosRow("GBA BIOS:", ID_BIOS_GBA, gbaBiosPathText_, gbaBiosCrcLabel_);
 
         // Device selection
         wxStaticText *deviceLabel = new wxStaticText(panel, wxID_ANY, "Device to Emulate:");
@@ -332,14 +326,9 @@ namespace Silver::Views {
         // Add stretch to push buttons to the right
         sizer->AddStretchSpacer(1);
 
-        okButton_ = new wxButton(this, wxID_OK, "OK");
-        sizer->Add(okButton_, 0, wxALL, 5);
-
-        cancelButton_ = new wxButton(this, wxID_CANCEL, "Cancel");
-        sizer->Add(cancelButton_, 0, wxALL, 5);
-
-        applyButton_ = new wxButton(this, wxID_APPLY, "Apply");
-        sizer->Add(applyButton_, 0, wxALL, 5);
+        sizer->Add(new wxButton(this, wxID_OK, "OK"), 0, wxALL, 5);
+        sizer->Add(new wxButton(this, wxID_CANCEL, "Cancel"), 0, wxALL, 5);
+        sizer->Add(new wxButton(this, wxID_APPLY, "Apply"), 0, wxALL, 5);
 
         return sizer;
     }

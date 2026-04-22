@@ -17,6 +17,12 @@ namespace Silver::Views {
     /// Contains NO business logic, only presentation
     class SettingsView: public wxDialog {
     public:
+        enum SettingsIds {
+            ID_BIOS_GB  = wxID_HIGHEST + 1,
+            ID_BIOS_CGB,
+            ID_BIOS_GBA,
+        };
+
         explicit SettingsView(wxWindow *parent);
         virtual ~SettingsView() = default;
 
@@ -24,19 +30,13 @@ namespace Silver::Views {
         void                         loadFromModel(const Models::SettingsModel &settings);
         void                         saveToModel(Models::SettingsModel &settings) const;
 
-        // Widget access for event binding
-        wxButton                    *gbBiosButton() { return gbBiosButton_; }
-        wxButton                    *cgbBiosButton() { return cgbBiosButton_; }
-        wxButton                    *gbaBiosButton() { return gbaBiosButton_; }
+        // State accessors (presenter reads/writes view state — not for event binding)
         wxTextCtrl                  *gbBiosPathText() { return gbBiosPathText_; }
         wxTextCtrl                  *cgbBiosPathText() { return cgbBiosPathText_; }
         wxTextCtrl                  *gbaBiosPathText() { return gbaBiosPathText_; }
         wxStaticText                *gbBiosCrcLabel() { return gbBiosCrcLabel_; }
         wxStaticText                *cgbBiosCrcLabel() { return cgbBiosCrcLabel_; }
         wxStaticText                *gbaBiosCrcLabel() { return gbaBiosCrcLabel_; }
-        wxButton                    *okButton() { return okButton_; }
-        wxButton                    *cancelButton() { return cancelButton_; }
-        wxButton                    *applyButton() { return applyButton_; }
         wxChoice                    *colorProfileChoice() { return colorProfileChoice_; }
         Widgets::GameBoyInputWidget *inputWidget() { return inputWidget_; }
         wxListCtrl                  *dpadList() { return dpadList_; }
@@ -68,13 +68,10 @@ namespace Silver::Views {
 
         // System tab widgets
         wxTextCtrl                  *gbBiosPathText_;
-        wxButton                    *gbBiosButton_;
         wxStaticText                *gbBiosCrcLabel_;
         wxTextCtrl                  *cgbBiosPathText_;
-        wxButton                    *cgbBiosButton_;
         wxStaticText                *cgbBiosCrcLabel_;
         wxTextCtrl                  *gbaBiosPathText_;
-        wxButton                    *gbaBiosButton_;
         wxStaticText                *gbaBiosCrcLabel_;
         wxChoice                    *deviceChoice_;
 
@@ -103,11 +100,6 @@ namespace Silver::Views {
         wxStaticText                *scaleLabel_;
         wxChoice                    *scaleChoice_;
         wxPanel                     *scalePanel_;
-
-        // Dialog buttons
-        wxButton                    *okButton_;
-        wxButton                    *cancelButton_;
-        wxButton                    *applyButton_;
     };
 
 } // namespace Silver::Views
