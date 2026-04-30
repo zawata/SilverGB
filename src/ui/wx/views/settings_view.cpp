@@ -210,8 +210,8 @@ namespace Silver::Views {
                 panel, wxID_ANY, 100, 0, 150, wxDefaultPosition, wxDefaultSize, wxSL_HORIZONTAL | wxSL_LABELS);
         sizer->Add(volumeSlider_, 0, wxEXPAND | wxALL, 5);
 
-        // Channel disabling (for debugging)
-        auto *channelLabel = new wxStaticText(panel, wxID_ANY, "Disable Audio Channels (for debugging):");
+        // Per-channel enable toggles (uncheck to mute a channel for debugging).
+        auto *channelLabel = new wxStaticText(panel, wxID_ANY, "Enabled Audio Channels:");
         sizer->Add(channelLabel, 0, wxALL, 10);
 
         channel1Check_ = new wxCheckBox(panel, wxID_ANY, "Channel 1 (Pulse)");
@@ -360,11 +360,15 @@ namespace Silver::Views {
 
         volumeSlider_->SetValue(static_cast<int>(settings.audio_volume * 100.0f));
 
+        // Checkbox checked == channel enabled. Persisted format stores the inverse
+        // (disabled_channels), so flip on load.
         const auto &disabled = settings.disabled_channels;
-        channel1Check_->SetValue(std::find(disabled.begin(), disabled.end(), 1) != disabled.end());
-        channel2Check_->SetValue(std::find(disabled.begin(), disabled.end(), 2) != disabled.end());
-        channel3Check_->SetValue(std::find(disabled.begin(), disabled.end(), 3) != disabled.end());
-        channel4Check_->SetValue(std::find(disabled.begin(), disabled.end(), 4) != disabled.end());
+        auto        isDisabled
+                = [&](uint8_t ch) { return std::find(disabled.begin(), disabled.end(), ch) != disabled.end(); };
+        channel1Check_->SetValue(!isDisabled(1));
+        channel2Check_->SetValue(!isDisabled(2));
+        channel3Check_->SetValue(!isDisabled(3));
+        channel4Check_->SetValue(!isDisabled(4));
 
         // Video tab
         int profileIndex = 0;
@@ -441,17 +445,18 @@ namespace Silver::Views {
         std::string selection = audioDeviceChoice_->GetStringSelection().ToStdString();
         settings.audio_device = (selection == "Default") ? "" : selection;
 
+        // Checkbox checked == channel enabled; persist the inverse list.
         settings.disabled_channels.clear();
-        if(channel1Check_->GetValue()) {
+        if(!channel1Check_->GetValue()) {
             settings.disabled_channels.push_back(1);
         }
-        if(channel2Check_->GetValue()) {
+        if(!channel2Check_->GetValue()) {
             settings.disabled_channels.push_back(2);
         }
-        if(channel3Check_->GetValue()) {
+        if(!channel3Check_->GetValue()) {
             settings.disabled_channels.push_back(3);
         }
-        if(channel4Check_->GetValue()) {
+        if(!channel4Check_->GetValue()) {
             settings.disabled_channels.push_back(4);
         }
 
