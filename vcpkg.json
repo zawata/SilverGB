@@ -6,7 +6,11 @@
         "nlohmann-json",
         "nowide",
         "argparse",
-        "sdl3",
+        {
+            "name": "sdl3",
+            "default-features": false,
+            "features": ["wayland", "x11"]
+        },
         {
             "name": "gtkmm",
             "platform": "linux"
