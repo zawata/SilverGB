@@ -42,10 +42,12 @@ struct Config_EmulationSettings {
     std::string gb_bios_file      = "";
     std::string cgb_bios_file     = "";
     std::string gba_bios_file     = "";
+    // GB cartridge mode: "auto" (header sniff), "dmg", or "cgb".
+    std::string gb_mode           = "auto";
     bool        enable_frame_skip = false;
     int         frame_skip        = 0;
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_EmulationSettings, gb_bios_file, cgb_bios_file, gba_bios_file, enable_frame_skip, frame_skip)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Config_EmulationSettings, gb_bios_file, cgb_bios_file, gba_bios_file, gb_mode, enable_frame_skip, frame_skip)
 
 struct Config_AudioSettings {
     bool        enable = true;

@@ -134,6 +134,13 @@ namespace Silver::Models {
             gb_bios_path  = emu.gb_bios_file;
             cgb_bios_path = emu.cgb_bios_file;
             gba_bios_path = emu.gba_bios_file;
+            if(emu.gb_mode == "dmg") {
+                device = Device::DMG;
+            } else if(emu.gb_mode == "cgb") {
+                device = Device::CGB;
+            } else {
+                device = Device::Auto;
+            }
 
             auto file     = j.value("file", Config_FileSettings {});
             recent_files  = file.recent_files;
@@ -196,7 +203,12 @@ namespace Silver::Models {
             emu.gb_bios_file  = gb_bios_path;
             emu.cgb_bios_file = cgb_bios_path;
             emu.gba_bios_file = gba_bios_path;
-            j["emu"]          = emu;
+            switch(device) {
+            case Device::DMG:  emu.gb_mode = "dmg"; break;
+            case Device::CGB:  emu.gb_mode = "cgb"; break;
+            case Device::Auto: emu.gb_mode = "auto"; break;
+            }
+            j["emu"] = emu;
 
             Config_FileSettings file;
             file.recent_files = recent_files;
