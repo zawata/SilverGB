@@ -24,7 +24,7 @@ namespace Silver::Views {
         };
 
         explicit SettingsView(wxWindow *parent);
-        virtual ~SettingsView() = default;
+        ~SettingsView() override = default;
 
         // Presentation methods (called by Presenter)
         void                         loadFromModel(const Models::SettingsModel &settings);

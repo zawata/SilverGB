@@ -175,6 +175,7 @@ namespace Silver::Presenters::Debug {
         addrSpaceSize_ = (device_kind_ == Silver::Models::DeviceKind::GBA) ? 0x10000000u : 0x10000u;
     }
 
+    // NOLINTNEXTLINE(readability-make-member-function-const) — wxEvtHandler::Bind needs a non-const handler.
     void DebugPresenter::onContinue(wxCommandEvent &) {
         if(hooks_.onContinue) {
             hooks_.onContinue();
@@ -188,6 +189,7 @@ namespace Silver::Presenters::Debug {
         }
     }
 
+    // NOLINTNEXTLINE(readability-make-member-function-const) — wxEvtHandler::Bind needs a non-const handler.
     void DebugPresenter::onPause(wxCommandEvent &) {
         if(hooks_.onPause) {
             hooks_.onPause();

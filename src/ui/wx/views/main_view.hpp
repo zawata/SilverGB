@@ -17,7 +17,7 @@ namespace Silver::Views {
     class MainView: public wxFrame {
     public:
         MainView();
-        virtual ~MainView() = default;
+        ~MainView() override = default;
 
         // Presentation methods (called by Presenter)
         void setStatusState(const wxString &text);

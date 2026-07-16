@@ -28,41 +28,41 @@ namespace Silver::Input {
         SouthWest,
         West,
         NorthWest,
-        _End
+        End
     };
 
-    enum class AxisDirection { Invalid = -1, Center = 0, Positive, Negative, _End };
+    enum class AxisDirection { Invalid = -1, Center = 0, Positive, Negative, End };
 
     struct GenericInput {
         u64              id = 0;
 
-        bool             isKeyboard() const { return (id >> 62) == (uint64_t)InputSource::Keyboard; }
-        bool             isGamepad() const { return (id >> 62) == (uint64_t)InputSource::Gamepad; }
+        [[nodiscard]] bool             isKeyboard() const { return (id >> 62) == (uint64_t)InputSource::Keyboard; }
+        [[nodiscard]] bool             isGamepad() const { return (id >> 62) == (uint64_t)InputSource::Gamepad; }
 
-        GamepadInputType gamepadType() const { return static_cast<GamepadInputType>((id >> 60) & 0x03); }
+        [[nodiscard]] GamepadInputType gamepadType() const { return static_cast<GamepadInputType>((id >> 60) & 0x03); }
 
-        int              deviceIdx() const {
+        [[nodiscard]] int              deviceIdx() const {
             if(!isGamepad()) {
                 return 0;
             }
             return static_cast<int>((id >> 32) & 0x0FFFFFFF);
         }
 
-        int inputIdx() const {
+        [[nodiscard]] int inputIdx() const {
             if(isKeyboard()) {
                 return static_cast<int>(id & 0xFFFFFFFF);
             }
             return static_cast<int>((id >> 8) & 0x00FFFFFF);
         }
 
-        int direction() const {
+        [[nodiscard]] int direction() const {
             if(!isGamepad()) {
                 return 0;
             }
             return static_cast<int>(id & 0xFF);
         }
 
-        GenericInput getBase() const {
+        [[nodiscard]] GenericInput getBase() const {
             if(isGamepad() && (gamepadType() == GamepadInputType::Axis || gamepadType() == GamepadInputType::Hat)) {
                 return {id & ~0xFFULL};
             }
@@ -81,8 +81,8 @@ struct std::hash<Silver::Input::GenericInput> {
 };
 
 namespace Silver::Input {
-    enum class Button { None = 0, A, B, Start, Select, Up, Down, Left, Right, _End };
-    constexpr const int BUTTON_COUNT = static_cast<int>(Button::_End) - 1;
+    enum class Button { None = 0, A, B, Start, Select, Up, Down, Left, Right, End };
+    constexpr const int BUTTON_COUNT = static_cast<int>(Button::End) - 1;
 
     extern const char  *getButtonName(Button button);
     extern const char  *getHatDirectionName(HatDirection);
@@ -135,7 +135,7 @@ namespace Silver::Input {
         using RecordingStatusCallback = std::function<void(Button, bool)>;
 
         InputManager() {
-            button_state.resize((int)Button::_End);
+            button_state.resize((int)Button::End);
             button_order
                     = {Button::A,
                        Button::B,

@@ -22,7 +22,7 @@ namespace Silver::Models {
 
         // Settings persistence
         bool                                         loadSettings();
-        bool                                         saveSettings() const;
+        [[nodiscard]] bool                                         saveSettings() const;
 
     private:
         static std::string getConfigPath();

@@ -1,0 +1,92 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")
+
+react {
+    autolinkLibrariesWithApp()
+}
+
+android {
+    namespace "com.zawata.silvergb"
+    compileSdk rootProject.ext.compileSdkVersion
+    ndkVersion rootProject.ext.ndkVersion
+    buildToolsVersion rootProject.ext.buildToolsVersion
+
+    defaultConfig {
+        applicationId "com.zawata.silvergb"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "0.1.0"
+
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_STL=c++_shared",
+                          "-DREACT_ANDROID_DIR=${rootDir}/../node_modules/react-native/ReactAndroid"
+                abiFilters "arm64-v8a", "x86_64"
+                cppFlags "-std=c++20", "-fexceptions", "-frtti"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+            version "3.22.1"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildTypes {
+        debug {
+            // Keep debuggable; Hermes already lazy-loads.
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging false
+        }
+    }
+}
+
+dependencies {
+    implementation "com.facebook.react:react-android"
+    implementation "com.facebook.react:hermes-android"
+    implementation "androidx.core:core-ktx:1.15.0"
+    implementation "androidx.appcompat:appcompat:1.7.0"
+}
+
+// Some autolinked libraries (e.g. react-native-vector-icons, react-native-screens)
+// emit JNI sources from codegen into android/build/generated/source/codegen/jni/
+// rather than checking them in. Our app's CMake configure runs add_subdirectory
+// on those paths, so each library's codegen task must finish before our CMake
+// runs. Gradle does not infer this — wire it up explicitly across all
+// subprojects, after every project has been evaluated.
+def appProject = project
+project.gradle.projectsEvaluated {
+    def cmakeTasks = appProject.tasks.matching {
+        it.name.startsWith('configureCMake') || it.name.startsWith('buildCMake')
+    }
+    rootProject.subprojects.each { sub ->
+        if (sub == appProject) return
+        def codegen = sub.tasks.findByName('generateCodegenArtifactsFromSchema')
+        if (codegen != null) {
+            cmakeTasks.configureEach { dependsOn(codegen) }
+        }
+    }
+}

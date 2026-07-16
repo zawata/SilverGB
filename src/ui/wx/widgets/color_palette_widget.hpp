@@ -11,19 +11,19 @@ namespace Silver::Widgets {
     class ColorPaletteWidget: public wxPanel {
     public:
         explicit ColorPaletteWidget(wxWindow *parent, wxWindowID id = wxID_ANY);
-        virtual ~ColorPaletteWidget() = default;
+        ~ColorPaletteWidget() override = default;
 
         void                         setPalette(const std::array<Models::Color, 4> &palette);
-        std::array<Models::Color, 4> getPalette() const;
+        [[nodiscard]] std::array<Models::Color, 4> getPalette() const;
 
         void                         setEditable(bool editable);
-        bool                         isEditable() const { return editable_; }
+        [[nodiscard]] bool                         isEditable() const { return editable_; }
 
     private:
         void                         onPaint(wxPaintEvent &event);
         void                         onMouseClick(wxMouseEvent &event);
 
-        int                          getColorIndexAt(const wxPoint &pos) const;
+        [[nodiscard]] static int     getColorIndexAt(const wxPoint &pos);
         void                         openColorPicker(int index);
 
         std::array<Models::Color, 4> palette_;

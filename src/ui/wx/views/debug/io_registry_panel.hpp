@@ -12,17 +12,17 @@ namespace Silver::Views::Debug {
 
     class IORegistryPanel : public wxPanel {
     public:
-        IORegistryPanel(wxWindow* parent);
-        virtual ~IORegistryPanel() = default;
+        explicit IORegistryPanel(wxWindow* parent);
+        ~IORegistryPanel() override = default;
 
         void setEntries(const std::vector<Silver::IORegisterEntry>& entries);
 
     private:
         class VirtualIOList : public wxListCtrl {
         public:
-            VirtualIOList(wxWindow* parent);
+            explicit VirtualIOList(wxWindow* parent);
             void setEntries(const std::vector<Silver::IORegisterEntry>& entries);
-            wxString OnGetItemText(long item, long column) const override;
+            [[nodiscard]] wxString OnGetItemText(long item, long column) const override;
         private:
             std::vector<Silver::IORegisterEntry> entries_;
         };

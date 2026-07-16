@@ -265,7 +265,7 @@ namespace Silver::Presenters {
 
     void MainPresenter::onViewScale(wxCommandEvent &event) {
         int   id                       = event.GetId();
-        float scale                    = static_cast<float>(id - Views::MainView::ID_VIEW_SCALE_1X + 1);
+        auto scale                    = static_cast<float>(id - Views::MainView::ID_VIEW_SCALE_1X + 1);
 
         model_->settings.display_scale = scale;
         model_->settings.placement     = PlacementStrategy::Static;

@@ -24,8 +24,8 @@ namespace Silver::Views::Debug {
 
     class DebugFrame: public wxFrame {
     public:
-        DebugFrame(wxWindow *parent);
-        virtual ~DebugFrame() = default;
+        explicit DebugFrame(wxWindow *parent);
+        ~DebugFrame() override = default;
 
         void        selectTab(DebugTab tab);
 

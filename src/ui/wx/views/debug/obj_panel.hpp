@@ -19,8 +19,8 @@ namespace Silver::Views::Debug {
 
     class OBJPanel : public wxPanel {
     public:
-        OBJPanel(wxWindow* parent);
-        virtual ~OBJPanel() = default;
+        explicit OBJPanel(wxWindow* parent);
+        ~OBJPanel() override = default;
 
         void setEntries(const std::vector<OAMEntry>& entries);
 

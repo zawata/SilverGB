@@ -38,7 +38,7 @@ namespace Silver::Views {
         scaleChoice_(nullptr),
         scalePanel_(nullptr) {
         wxDialog::SetMinSize(wxSize(400, 500));
-        wxBoxSizer *mainSizer = new wxBoxSizer(wxVERTICAL);
+        auto *mainSizer = new wxBoxSizer(wxVERTICAL);
 
         // Create notebook with tabs
         notebook_             = new wxNotebook(this, wxID_ANY);
@@ -61,8 +61,8 @@ namespace Silver::Views {
     }
 
     void SettingsView::createSystemTab(wxNotebook *notebook) {
-        wxPanel    *panel = new wxPanel(notebook);
-        wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
+        auto    *panel = new wxPanel(notebook);
+        auto *sizer = new wxBoxSizer(wxVERTICAL);
 
         auto        addBiosRow
                 = [panel, sizer](const wxString &labelText, int browseId, wxTextCtrl *&pathOut,
@@ -190,8 +190,8 @@ namespace Silver::Views {
     }
 
     void SettingsView::createAudioTab(wxNotebook *notebook) {
-        wxPanel    *panel       = new wxPanel(notebook);
-        wxBoxSizer *sizer       = new wxBoxSizer(wxVERTICAL);
+        auto    *panel       = new wxPanel(notebook);
+        auto *sizer       = new wxBoxSizer(wxVERTICAL);
 
         // Audio device selection
         auto       *deviceLabel = new wxStaticText(panel, wxID_ANY, "Output Device:");
@@ -251,7 +251,7 @@ namespace Silver::Views {
 
         // Custom palette panel with color palette widget
         customPalettePanel_     = new wxPanel(panel);
-        wxBoxSizer *customSizer = new wxBoxSizer(wxVERTICAL);
+        auto *customSizer = new wxBoxSizer(wxVERTICAL);
 
         auto       *customLabel = new wxStaticText(customPalettePanel_, wxID_ANY, "Custom Palette Colors:");
         customSizer->Add(customLabel, 0, wxALL, 5);

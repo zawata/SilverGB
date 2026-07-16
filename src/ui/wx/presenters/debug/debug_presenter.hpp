@@ -21,13 +21,13 @@ namespace Silver::Presenters::Debug {
         DebugPresenter(
                 std::shared_ptr<Silver::IEmulatorCore> core, Silver::Models::DeviceKind kind,
                 DebugControlHooks hooks);
-        ~DebugPresenter();
+        ~DebugPresenter() override;
 
         void show();
         void showTab(Silver::Views::Debug::DebugTab tab);
         void update();
 
-        bool isVisible() const;
+        [[nodiscard]] bool isVisible() const;
 
         // Called when a new ROM is loaded; points the debug window at the new core.
         void setCore(std::shared_ptr<Silver::IEmulatorCore> core, Silver::Models::DeviceKind kind);

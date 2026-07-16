@@ -4,6 +4,8 @@
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 
+#include <utility>
+
 namespace Silver::Views::Debug {
 
     DisassemblyPanel::DisassemblyPanel(wxWindow* parent) : wxPanel(parent) {
@@ -30,7 +32,7 @@ namespace Silver::Views::Debug {
         SetSizer(mainSizer);
 
         // Default follow PC
-        static_cast<wxCheckBox*>(FindWindow(ID_CHK_FOLLOW_PC))->SetValue(true);
+        dynamic_cast<wxCheckBox*>(FindWindow(ID_CHK_FOLLOW_PC))->SetValue(true);
 
         // Manual interaction disables Follow PC so the user can browse freely.
         auto disableFollow = [this](wxEvent& event) {
@@ -62,7 +64,7 @@ namespace Silver::Views::Debug {
     }
 
     void DisassemblyPanel::setDataProvider(DataProvider provider) {
-        listCtrl_->setDataProvider(provider);
+        listCtrl_->setDataProvider(std::move(provider));
     }
 
     void DisassemblyPanel::updateView() {
@@ -83,11 +85,11 @@ namespace Silver::Views::Debug {
     }
 
     void DisassemblyPanel::setFollowPC(bool follow) {
-        static_cast<wxCheckBox*>(FindWindow(ID_CHK_FOLLOW_PC))->SetValue(follow);
+        dynamic_cast<wxCheckBox*>(FindWindow(ID_CHK_FOLLOW_PC))->SetValue(follow);
     }
 
     bool DisassemblyPanel::getFollowPC() const {
-        return static_cast<wxCheckBox*>(FindWindow(ID_CHK_FOLLOW_PC))->GetValue();
+        return dynamic_cast<wxCheckBox*>(FindWindow(ID_CHK_FOLLOW_PC))->GetValue();
     }
 
     DisassemblyPanel::VirtualListCtrl::VirtualListCtrl(wxWindow* parent) :
@@ -110,7 +112,7 @@ namespace Silver::Views::Debug {
     }
 
     void DisassemblyPanel::VirtualListCtrl::setDataProvider(DataProvider provider) {
-        provider_ = provider;
+        provider_ = std::move(provider);
         Refresh();
     }
 

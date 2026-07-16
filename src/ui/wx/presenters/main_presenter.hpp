@@ -18,10 +18,10 @@ namespace Silver::Presenters {
     class MainPresenter: public wxEvtHandler {
     public:
         MainPresenter();
-        ~MainPresenter() = default;
+        ~MainPresenter() override = default;
 
         void             show();
-        Views::MainView *getView() const { return view_; }
+        [[nodiscard]] Views::MainView *getView() const { return view_; }
 
     private:
         void                              bindEvents();

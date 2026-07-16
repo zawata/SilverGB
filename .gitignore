@@ -21,3 +21,5 @@ test_files/
 # other
 imgui.ini
 config.cfg
+
+src/gba_core/gba-bios.txt

@@ -26,10 +26,10 @@ namespace Silver::Views {
     }
 
     void MainView::createMenuBar() {
-        wxMenuBar *menuBar  = new wxMenuBar();
+        auto *menuBar  = new wxMenuBar();
 
         // File menu
-        wxMenu    *fileMenu = new wxMenu();
+        auto    *fileMenu = new wxMenu();
         fileMenu->Append(ID_MENU_OPEN, "&Open ROM\tCtrl+O", "Open a ROM file");
 
         recentFilesMenu_ = new wxMenu();
@@ -40,7 +40,7 @@ namespace Silver::Views {
         menuBar->Append(fileMenu, "&File");
 
         // Emulator menu
-        wxMenu *emuMenu = new wxMenu();
+        auto *emuMenu = new wxMenu();
         emuMenu->Append(ID_EMULATOR_PLAY, "&Play\tSpace", "Start emulation");
         emuMenu->Append(ID_EMULATOR_PAUSE, "&Pause\tP", "Pause emulation");
         emuMenu->Append(ID_EMULATOR_RESET, "&Reset\tCtrl+R", "Reset emulator");
@@ -49,7 +49,7 @@ namespace Silver::Views {
         menuBar->Append(emuMenu, "&Emulator");
 
         // Debug menu
-        wxMenu *debugMenu = new wxMenu();
+        auto *debugMenu = new wxMenu();
         debugMenu->Append(ID_DEBUG_SHOW, "&Show Debugger\tCtrl+D", "Open the debugger window");
         debugMenu->AppendSeparator();
         debugMenu->Append(ID_DEBUG_MEMORY, "&Memory Viewer", "Show memory viewer");
@@ -58,9 +58,9 @@ namespace Silver::Views {
         menuBar->Append(debugMenu, "&Debug");
 
         // View menu
-        wxMenu *viewMenu = new wxMenu();
+        auto *viewMenu = new wxMenu();
         viewMenu->Append(ID_VIEW_FULLSCREEN, "&Fullscreen\tF11", "Toggle fullscreen");
-        wxMenu *scaleMenu = new wxMenu();
+        auto *scaleMenu = new wxMenu();
         scaleMenu->AppendRadioItem(ID_VIEW_SCALE_1X, "1x", "1x scale");
         scaleMenu->AppendRadioItem(ID_VIEW_SCALE_2X, "2x", "2x scale");
         scaleMenu->AppendRadioItem(ID_VIEW_SCALE_3X, "3x", "3x scale");
@@ -70,7 +70,7 @@ namespace Silver::Views {
         menuBar->Append(viewMenu, "&View");
 
         // Help menu
-        wxMenu *helpMenu = new wxMenu();
+        auto *helpMenu = new wxMenu();
         helpMenu->Append(ID_MENU_ABOUT, "&About", "About Silver Emulator");
         menuBar->Append(helpMenu, "&Help");
 
@@ -151,7 +151,9 @@ namespace Silver::Views {
         Destroy();
 
         // Force the app to exit
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast) — wxTheApp expands to a static_cast.
         if(wxTheApp) {
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast)
             wxTheApp->ExitMainLoop();
         }
     }

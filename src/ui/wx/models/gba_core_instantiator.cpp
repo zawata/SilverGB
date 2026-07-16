@@ -16,7 +16,7 @@ namespace Silver::Models {
     }
 
     std::shared_ptr<IEmulatorCore> create_gameboy_advance_core(
-            std::shared_ptr<File> rom, const std::string &gba_bios_path) {
+            const std::shared_ptr<File>& rom, const std::string &gba_bios_path) {
         auto bios = loadGbaBiosFile(gba_bios_path);
         return std::make_shared<Silver::GBA::Core>(rom, bios);
     }

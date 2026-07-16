@@ -4,6 +4,7 @@
 
 #include <memory>
 
+// NOLINTNEXTLINE(bugprone-reserved-identifier) — name matches wx internal guard.
 #define __WXGLCANVAS_H_BASE__
 
 #include <wx/glcanvas.h>
@@ -20,7 +21,7 @@ namespace Silver::Views {
     class EmulatorView: public wxGLCanvas {
     public:
         EmulatorView(wxWindow *parent, wxSize const &core_size);
-        virtual ~EmulatorView();
+        ~EmulatorView() override;
 
         void updateFrame(const uint8_t *pixels, size_t length);
         void clear();

@@ -13,7 +13,7 @@ namespace Silver::Presenters {
     class SettingsPresenter: public wxEvtHandler {
     public:
         SettingsPresenter(Models::AppModel &appModel, wxWindow *parent);
-        ~SettingsPresenter() = default;
+        ~SettingsPresenter() override = default;
 
         void show();
         int  showModal();
@@ -28,7 +28,7 @@ namespace Silver::Presenters {
         void                                  onCgbBiosButtonClick(wxCommandEvent &event);
         void                                  onGbaBiosButtonClick(wxCommandEvent &event);
         void                                  browseForBios(wxTextCtrl *pathText, wxStaticText *crcLabel);
-        void                                  refreshBiosCrc(const std::string &path, wxStaticText *crcLabel);
+        static void                                  refreshBiosCrc(const std::string &path, wxStaticText *crcLabel);
         void                                  refreshAllBiosCrcs();
         void                                  onOkButtonClick(wxCommandEvent &event);
         void                                  onCancelButtonClick(wxCommandEvent &event);
@@ -47,8 +47,8 @@ namespace Silver::Presenters {
         void                                  onRecordingStatusChanged(Input::RecordingEvent event);
 
         void                                  updateInputWidgetState();
-        void                                  deselectOtherList(wxListCtrl *list);
-        void                                  selectButtonInList(Input::Button btn);
+        static void                                  deselectOtherList(wxListCtrl *list);
+        void                                  selectButtonInList(Input::Button button);
         void                                  clearSelection();
 
         Models::AppModel                     &appModel_; // Reference to AppModel

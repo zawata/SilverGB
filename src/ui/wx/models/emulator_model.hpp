@@ -50,8 +50,8 @@ namespace Silver::Models {
 
         // ROM management
         bool                                   loadRom(const std::string &path, std::vector<uint8_t> &&data);
-        bool                                   isRomLoaded() const;
-        std::optional<std::string>             romName() const;
+        [[nodiscard]] bool                                   isRomLoaded() const;
+        [[nodiscard]] std::optional<std::string>             romName() const;
 
         // Emulator lifecycle control
         void                                   start();
@@ -61,22 +61,22 @@ namespace Silver::Models {
         void                                   reset();
 
         // State queries
-        bool                                   isRunning() const { return running_; }
-        bool                                   isPaused() const { return paused_; }
-        uint64_t                               frameCount() const { return frame_count_; }
-        float                                  fps() const { return fps_; }
-        const char                            *stateText() const;
-        DeviceKind                             currentDeviceKind() const { return device_kind_; }
+        [[nodiscard]] bool                                   isRunning() const { return running_; }
+        [[nodiscard]] bool                                   isPaused() const { return paused_; }
+        [[nodiscard]] uint64_t                               frameCount() const { return frame_count_; }
+        [[nodiscard]] float                                  fps() const { return fps_; }
+        [[nodiscard]] const char                            *stateText() const;
+        [[nodiscard]] DeviceKind                             currentDeviceKind() const { return device_kind_; }
 
         // Main loop
         void                                   update();
 
         // Graphics data access
-        const std::vector<uint8_t>            &frameBuffer() const { return frame_buffer_; }
+        [[nodiscard]] const std::vector<uint8_t>            &frameBuffer() const { return frame_buffer_; }
 
         // Sub-systems
-        std::shared_ptr<AudioManager>          audioManager() const { return audio_manager_; }
-        std::shared_ptr<Silver::IEmulatorCore> core() const { return core_; }
+        [[nodiscard]] std::shared_ptr<AudioManager>          audioManager() const { return audio_manager_; }
+        [[nodiscard]] std::shared_ptr<Silver::IEmulatorCore> core() const { return core_; }
 
     private:
         std::shared_ptr<Silver::IEmulatorCore> instantiateCoreForPath(

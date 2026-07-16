@@ -61,7 +61,7 @@ namespace Silver::Widgets {
         }
     }
 
-    int ColorPaletteWidget::getColorIndexAt(const wxPoint &pos) const {
+    int ColorPaletteWidget::getColorIndexAt(const wxPoint &pos) {
         for(int i = 0; i < 4; i++) {
             int    x = SPACING + i * (COLOR_BOX_WIDTH + SPACING);
             int    y = SPACING;

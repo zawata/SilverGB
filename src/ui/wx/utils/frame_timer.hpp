@@ -63,7 +63,7 @@ namespace Silver::utils {
         }
 
         // Exponentially-averaged frames-per-second over recent ticks.
-        float fps() const { return fps_; }
+        [[nodiscard]] float fps() const { return fps_; }
 
     private:
         Duration          target_;

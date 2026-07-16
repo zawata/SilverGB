@@ -23,7 +23,7 @@ namespace Silver::Views::Debug {
 
     void IORegistryPanel::VirtualIOList::setEntries(const std::vector<Silver::IORegisterEntry>& entries) {
         entries_ = entries;
-        SetItemCount(entries_.size());
+        SetItemCount(static_cast<long>(entries_.size()));
         Refresh();
     }
 

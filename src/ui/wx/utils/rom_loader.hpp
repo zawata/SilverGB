@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-namespace Silver {
-    namespace utils {
+
+    namespace Silver::utils {
 
         /// Utility functions for loading ROM files
         class RomLoader {
@@ -21,5 +21,5 @@ namespace Silver {
             static std::vector<std::string> supportedExtensions();
         };
 
-    } // namespace utils
-} // namespace silvergb
+    } // namespace Silver::utils
+// namespace silvergb

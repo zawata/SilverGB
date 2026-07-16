@@ -13,8 +13,8 @@ namespace Silver::Views::Debug {
 
     class RegisterPanel: public wxPanel {
     public:
-        RegisterPanel(wxWindow *parent);
-        virtual ~RegisterPanel() = default;
+        explicit RegisterPanel(wxWindow *parent);
+        ~RegisterPanel() override = default;
 
         void updateRegisters(const std::vector<Silver::RegisterEntry> &regs);
 

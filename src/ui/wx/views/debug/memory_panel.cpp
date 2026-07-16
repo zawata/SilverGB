@@ -25,7 +25,7 @@ namespace Silver::Views::Debug {
             if (raw.empty()) return;
             if (raw.rfind("0x", 0) == 0 || raw.rfind("0X", 0) == 0) raw = raw.substr(2);
             try {
-                uint32_t addr = static_cast<uint32_t>(std::stoul(raw, nullptr, 16));
+                auto addr = static_cast<uint32_t>(std::stoul(raw, nullptr, 16));
                 addrHandler_(addr);
             } catch (...) {
                 // ignore malformed input

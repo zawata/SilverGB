@@ -177,7 +177,7 @@ namespace Silver::Views {
         glTexSubImage2D(
                 GL_TEXTURE_2D, 0, 0, 0, mCoreSize.x, mCoreSize.y, GL_RGBA, GL_UNSIGNED_BYTE, encodedBuffer_.data());
 
-        std::array<Point<double>, 4> corners;
+        std::array<Point<double>, 4> corners{};
         if(mPlacementStrategy) {
             corners = mPlacementStrategy->calcQuadCorners(
                     {static_cast<double>(GetClientSize().GetWidth()), static_cast<double>(GetClientSize().GetHeight())},

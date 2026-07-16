@@ -12,8 +12,8 @@ namespace Silver::Views::Debug {
 
     class VRAMPanel : public wxPanel {
     public:
-        VRAMPanel(wxWindow* parent);
-        virtual ~VRAMPanel() = default;
+        explicit VRAMPanel(wxWindow* parent);
+        ~VRAMPanel() override = default;
 
         // Simplified for now: just a bitmap display
         void updateTiles(const wxBitmap& bitmap);

@@ -4,8 +4,8 @@
 
 class SilverApp: public wxApp {
 public:
-    virtual bool OnInit() override;
-    virtual int  OnExit() override;
+    bool OnInit() override;
+    int  OnExit() override;
 
 private:
     std::unique_ptr<Silver::Presenters::MainPresenter> presenter_;
@@ -35,4 +35,5 @@ int SilverApp::OnExit() {
 }
 
 // Application entry point
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast) — wx macro does the downcast.
 wxIMPLEMENT_APP(SilverApp);

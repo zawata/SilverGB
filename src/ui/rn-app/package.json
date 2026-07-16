@@ -1,0 +1,54 @@
+{
+  "name": "silvergb-rn",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "start": "react-native start",
+    "android": "react-native run-android",
+    "build": "./android/gradlew -p android assembleDebug",
+    "install:apk": "./android/gradlew -p android installDebug",
+    "clean": "./android/gradlew -p android clean",
+    "reverse": "adb reverse tcp:8081 tcp:8081",
+    "relaunch": "adb shell am force-stop com.zawata.silvergb && adb shell monkey -p com.zawata.silvergb -c android.intent.category.LAUNCHER 1",
+    "logcat": "adb logcat ReactNative:V ReactNativeJS:V AndroidRuntime:E ReactNativeJNI:V *:S",
+    "lint": "eslint .",
+    "tsc": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-navigation/native": "^7.1.0",
+    "@react-navigation/native-stack": "^7.3.0",
+    "react": "19.0.0",
+    "react-native": "^0.79.0",
+    "react-native-paper": "^5.13.1",
+    "react-native-safe-area-context": "^5.2.0",
+    "react-native-screens": "~4.18.0",
+    "react-native-vector-icons": "^10.2.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.26.0",
+    "@babel/preset-env": "^7.26.0",
+    "@babel/runtime": "^7.26.0",
+    "@react-native-community/cli": "^16.0.0",
+    "@react-native-community/cli-platform-android": "^16.0.0",
+    "@react-native/babel-preset": "0.79.0",
+    "@react-native/eslint-config": "0.79.0",
+    "@react-native/metro-config": "0.79.0",
+    "@react-native/typescript-config": "0.79.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.18.0",
+    "prettier": "^3.4.2",
+    "typescript": "5.7.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "codegenConfig": {
+    "name": "SilverGBSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "com.zawata.silvergb.specs"
+    }
+  }
+}

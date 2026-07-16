@@ -1,0 +1,35 @@
+# OSX
+.DS_Store
+
+# node
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Metro
+.metro-health-check*
+metro-cache/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+android/app/release/
+android/captures/
+*.keystore
+!debug.keystore
+
+# Codegen output
+android/app/build/generated/
+**/generated/source/codegen/
+
+# RN
+.bundle/
+*.jsbundle
+
+# IDE
+.vscode/
+.idea/
+*.iml

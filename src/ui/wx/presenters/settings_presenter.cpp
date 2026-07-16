@@ -130,7 +130,7 @@ namespace Silver::Presenters {
                     }
                 }
 
-                long itemIndex = list->InsertItem(i, name);
+                long itemIndex = list->InsertItem(static_cast<long>(i), name);
                 list->SetItem(itemIndex, 1, bindingStr);
             }
         };
@@ -211,8 +211,9 @@ namespace Silver::Presenters {
         auto findAndSelect = [&](wxListCtrl *list, const std::vector<Input::Button> &buttons) -> bool {
             for(size_t i = 0; i < buttons.size(); ++i) {
                 if(buttons[i] == button) {
-                    list->SetItemState(i, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
-                    list->EnsureVisible(i);
+                    auto idx = static_cast<long>(i);
+                    list->SetItemState(idx, wxLIST_STATE_SELECTED, wxLIST_STATE_SELECTED);
+                    list->EnsureVisible(idx);
                     list->SetFocus();
                     return true;
                 }

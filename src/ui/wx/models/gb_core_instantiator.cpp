@@ -17,7 +17,7 @@ namespace Silver::Models {
     }
 
     std::shared_ptr<IEmulatorCore> create_gameboy_core(
-            std::shared_ptr<File> rom, const std::string &bios_path, bool is_cgb) {
+            const std::shared_ptr<File>& rom, const std::string &bios_path, bool is_cgb) {
         auto bios   = loadBiosFile(bios_path);
         auto device = is_cgb ? device_GBC : device_GB;
         return std::make_shared<Silver::GB::Core>(rom, bios, device);

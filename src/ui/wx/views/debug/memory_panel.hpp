@@ -15,8 +15,8 @@ namespace Silver::Views::Debug {
     public:
         using AddressHandler = std::function<void(uint32_t)>;
 
-        MemoryPanel(wxWindow* parent);
-        virtual ~MemoryPanel() = default;
+        explicit MemoryPanel(wxWindow* parent);
+        ~MemoryPanel() override = default;
 
         void setData(const uint8_t* data, uint32_t size, uint32_t baseAddress = 0);
 
@@ -26,9 +26,9 @@ namespace Silver::Views::Debug {
     private:
         class VirtualMemoryList : public wxListCtrl {
         public:
-            VirtualMemoryList(wxWindow* parent);
+            explicit VirtualMemoryList(wxWindow* parent);
             void setData(const uint8_t* data, uint32_t size, uint32_t baseAddress);
-            wxString OnGetItemText(long item, long column) const override;
+            [[nodiscard]] wxString OnGetItemText(long item, long column) const override;
 
         private:
             const uint8_t* data_ = nullptr;

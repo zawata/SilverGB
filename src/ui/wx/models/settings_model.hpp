@@ -98,11 +98,11 @@ namespace Silver::Models {
         // Methods
         void                                               addRecentFile(const std::string &path);
         bool                                               loadFromFile(const std::string &path);
-        bool                                               saveToFile(const std::string &path) const;
+        [[nodiscard]] bool                                               saveToFile(const std::string &path) const;
         void populateInputManager(
-                std::shared_ptr<Input::InputManager> &inputManager, std::shared_ptr<GamepadManager> gamepadManager) const;
+                std::shared_ptr<Input::InputManager> &inputManager, const std::shared_ptr<GamepadManager>& gamepadManager) const;
         void updateFromInputManager(
-                std::shared_ptr<Input::InputManager> &inputManager, std::shared_ptr<GamepadManager> gamepadManager);
+                std::shared_ptr<Input::InputManager> &inputManager, const std::shared_ptr<GamepadManager>& gamepadManager);
 
     private:
         static std::map<Input::Button, std::vector<InputMapping>> defaultButtonMappings();

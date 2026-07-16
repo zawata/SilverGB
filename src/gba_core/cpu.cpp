@@ -214,8 +214,20 @@ void CPU::execute() {
 
     Arm::Instruction instr = Arm::DecodeArm(word);
 
-    std::cout << std::format("{:0>8X}", regs.pc - 8) << "[" << std::format("{:0>8X}", word)
-              << "]: " << Arm::DisassembleArm(instr);
+    for(int i = 0; i < 4; i++) {
+        auto log = LogDebug("GBA/CPU");
+        for(int j = 0; j < 4; j++) {
+            log << "R" << (i << 2) + j << "=" << std::format("{:0>8X}", *getReg((i << 2) + j)) << " ";
+        }
+    }
+
+    LogDebug("GBA/CPU") << "CPSR: " << std::format("{:0>8X}", readCPSR()) << " " << (get_cpsr_N() ? "N" : "-")
+                        << (get_cpsr_Z() ? "Z" : "-") << (get_cpsr_C() ? "C" : "-") << (get_cpsr_V() ? "V" : "-")
+                        << (get_irq_disable() ? "I" : "-") << (get_fiq_disable() ? "F" : "-")
+                        << (get_thumb_mode() ? "T" : "-") << " Mode:" << as_hex(static_cast<int>(getCurrentMode()));
+
+    LogDebug("GBA/CPU") << std::format("{:0>8X}", regs.pc - 8) << "[" << std::format("{:0>8X}", word)
+                        << "]: " << Arm::DisassembleArm(instr);
 
     const auto instructionVisitor = overloads {
         [this](Arm::Branch const &b) { branch(b); },

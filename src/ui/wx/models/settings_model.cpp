@@ -269,7 +269,7 @@ namespace Silver::Models {
     }
 
     void SettingsModel::populateInputManager(
-            std::shared_ptr<Input::InputManager> &inputManager, std::shared_ptr<GamepadManager> gamepadManager) const {
+            std::shared_ptr<Input::InputManager> &inputManager, const std::shared_ptr<GamepadManager>& gamepadManager) const {
         inputManager->clear();
 
         for(const auto &[btn, mappings] : button_mappings) {
@@ -306,7 +306,7 @@ namespace Silver::Models {
     }
 
     void SettingsModel::updateFromInputManager(
-            std::shared_ptr<Input::InputManager> &inputManager, std::shared_ptr<GamepadManager> gamepadManager) {
+            std::shared_ptr<Input::InputManager> &inputManager, const std::shared_ptr<GamepadManager>& gamepadManager) {
         button_mappings.clear();
 
         std::vector<Input::Button> buttons

@@ -24,8 +24,8 @@ namespace Silver::Views::Debug {
     public:
         using DataProvider = std::function<DisassemblyLine(uint32_t address)>;
 
-        DisassemblyPanel(wxWindow* parent);
-        virtual ~DisassemblyPanel() = default;
+        explicit DisassemblyPanel(wxWindow* parent);
+        ~DisassemblyPanel() override = default;
 
         void setDataProvider(DataProvider provider);
         void updateView(); // Refresh the list
@@ -36,7 +36,7 @@ namespace Silver::Views::Debug {
         void setAddressSpaceSize(uint32_t size);
 
         void setFollowPC(bool follow);
-        bool getFollowPC() const;
+        [[nodiscard]] bool getFollowPC() const;
 
         // UI Event Handlers
         enum {
@@ -51,7 +51,7 @@ namespace Silver::Views::Debug {
     private:
         class VirtualListCtrl : public wxListCtrl {
         public:
-            VirtualListCtrl(wxWindow* parent);
+            explicit VirtualListCtrl(wxWindow* parent);
             void setDataProvider(DataProvider provider);
             void setAddressSpaceSize(uint32_t size);
             uint32_t getAddressSpaceSize() const { return addrSpaceSize_; }

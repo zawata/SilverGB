@@ -12,8 +12,8 @@ namespace Silver::Views::Debug {
 
     class MapPanel : public wxPanel {
     public:
-        MapPanel(wxWindow* parent);
-        virtual ~MapPanel() = default;
+        explicit MapPanel(wxWindow* parent);
+        ~MapPanel() override = default;
 
         void setAvailableMaps(const std::vector<std::string>& maps);
         void updateMapDisplay(const wxBitmap& bitmap);

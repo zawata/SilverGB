@@ -4,8 +4,8 @@
 #include <filesystem>
 #include <fstream>
 
-namespace Silver {
-    namespace utils {
+
+    namespace Silver::utils {
 
         std::vector<uint8_t> RomLoader::loadRomFile(const std::string &path, std::string *error_msg) {
             std::ifstream file(path, std::ios::binary | std::ios::ate);
@@ -59,5 +59,5 @@ namespace Silver {
             };
         }
 
-    } // namespace utils
-} // namespace silvergb
+    } // namespace Silver::utils
+// namespace silvergb
